@@ -144,7 +144,7 @@ yoktur. Tam kablosuz ortam maliyeti için ayrı paket yakalama/arayüz istatisti
 ## 9. Tek bilgisayarda çalıştırma
 
 Proje dizininde Python 3.11+ ile `python -m pip install -r requirements.txt` çalıştırın.
-`python run.py` veya Baslat.cmd arayüzü açar. Adres http://127.0.0.1:8765'tir.
+`python run.py` veya Start.cmd arayüzü açar. Adres http://127.0.0.1:8765'tir.
 Robot kartı veya R1/R2/R3 sekmesi ayrı bilgi haritasını gösterir. Dünya görünümü gerçek ortamı
 gösterir; robotların bilmediği engellerin içinden geçen planlı rota iyimser A* sonucudur.
 Ayar değişince Uygula & sıfırla seçilmelidir. Oturumu indir güncel snapshot'ı kaydeder.

@@ -142,7 +142,7 @@ def build():
     p('Yerel çalıştırma','H2TR')
     for command in ['python -m pip install -r requirements.txt','python run.py','python scripts/run_tests.py','python -m puzzlelink.train','python -m puzzlelink.experiments --repeats 10','python scripts/run_ablation.py','python scripts/smoke_http.py --remote','python scripts/build_report.py']:
         p(command,'SmallTR')
-    p('Arayüz: http://127.0.0.1:8765. Baslat.cmd dosyası da uygulamayı açar. Arayüzde robotların konum/rota/hedefleri, bireysel haritaları, kanal kaybı, kuyruk, ACK ve kayıp olayları, bütçe ve yöntem karşılaştırmaları gösterilir. Port doluysa --port 8766 --open ile başlatılabilir.')
+    p('Arayüz: http://127.0.0.1:8765. Start.cmd dosyası da uygulamayı açar. Arayüzde robotların konum/rota/hedefleri, bireysel haritaları, kanal kaybı, kuyruk, ACK ve kayıp olayları, bütçe ve yöntem karşılaştırmaları gösterilir. Port doluysa --port 8766 --open ile başlatılabilir.')
     p('Doğrulama','H2TR')
     p(f'{python_tests} Python ve {js_tests} JavaScript testi geçti. A* bağımsız BFS ile karşılaştırılır; robot bilgisi, görev üretimi, bütçe, ACK/TTL/tekrar, split ve kayıtlı model metrikleri sınanır. Uzak protokol için HMAC, parçaların sırasız/duplicate gelişi, boyut/bellek limitleri, RPC tekrarında tek karar, gerçek UDP DATA/ACK, bağlantı hatasında reset ve oturum kapanışı sınanır. DOM/canvas testleri üç robotun çizimini, kontrolleri ve uzak mod etiketini denetler. Yerel ve uzak HTTP akışı ayrıca sınanmıştır. İki bağımsız süreçte sekiz tam koşulun görevleri tamamlandı.')
     p('Görsel doğrulama sınırı: native tarayıcı aracı bu Windows tarayıcısında URL denetimini desteklemediği için durdu. Canlı arayüzün piksel seviyesinde görsel olarak incelendiği iddia edilmez. JavaScript DOM/canvas ve HTTP işlev kontrolleri geçti. PDF sayfaları render edilerek ayrıca incelenir.')
@@ -204,7 +204,7 @@ def build():
     story.append(PageBreak())
     p('Ek B - Uygulamanın bütün kaynak kodları','H1TR')
     p('Aşağıdaki ek, bu raporun üretildiği andaki Python, HTML, CSS, JavaScript, başlatıcı ve bağımlılık dosyalarını içerir. Uzun satırlar yalnız sayfa genişliği için görsel olarak bölünür. Makine tarafından tekrar çalıştırılacak kaynaklar proje klasöründe bulunur. Model ve veri artefaktları PDF’ye gömülüdür.','SmallTR')
-    sources=sorted([*ROOT.glob('puzzlelink/*.py'),*ROOT.glob('tests/*.py'),*ROOT.glob('tests/*.cjs'),*ROOT.glob('scripts/*.py'),*ROOT.glob('web/*'),ROOT/'run.py',ROOT/'Baslat.cmd',ROOT/'requirements.txt',ROOT/'requirements-lock.txt'])
+    sources=sorted([*ROOT.glob('puzzlelink/*.py'),*ROOT.glob('tests/*.py'),*ROOT.glob('tests/*.cjs'),*ROOT.glob('scripts/*.py'),*ROOT.glob('web/*'),ROOT/'run.py',ROOT/'Start.cmd',ROOT/'requirements.txt',ROOT/'requirements-lock.txt'])
     manifest={str(path.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
     manifest_path=ROOT/'results/source_manifest.json'
     manifest_path.write_text(json.dumps(manifest,indent=2),encoding='utf-8')
