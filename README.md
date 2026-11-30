@@ -237,7 +237,7 @@ puzzlelink/             Simulation, model, UDP protocol, remote controller, HTTP
 web/                    Dashboard HTML, CSS, and JavaScript
 tests/                  Python tests, frontend tests, and deterministic UI fixture
 scripts/                Training, evaluation, validation, and report-generation tools
-docs/                   Detailed course requirements and operating notes (Turkish)
+docs/                   Course requirements, operating notes, and workflow diagrams
 requirements.txt        Supported dependency ranges
 requirements-lock.txt   Reference environment versions
 run.py                  Local application launcher
@@ -246,3 +246,10 @@ Start.cmd               Windows launcher with virtual-environment detection
 
 Generated directories: `models/`, `results/`, `output/`, and `tmp/`. Keep these local or
 distribute selected artifacts separately rather than committing them to the source repository.
+
+## Course report requirements
+
+The later course instruction requires IEEE format, at least three pages, and no maximum
+page count. It permits AI for grammar assistance but prohibits AI-generated report content.
+An AI-generated review draft therefore does not satisfy the submission's authorship rule.
+The submitted report must contain the students' own writing and interpretation of the work.

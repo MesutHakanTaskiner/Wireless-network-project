@@ -176,4 +176,4 @@ use fewer bytes or the zero predictor has lower MAE.
 
 For precise metric definitions and experiment assumptions, see
 [METHODOLOGY.md](METHODOLOGY.md). For operating instructions, see
-[OPERATIONS.md](OPERATIONS.md). These detailed operating notes currently use Turkish.
+[OPERATIONS.md](OPERATIONS.md).

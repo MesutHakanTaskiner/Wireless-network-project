@@ -1,45 +1,48 @@
-# Canlı gösterim ve sunum hazırlığı
+# Live demonstration and presentation preparation
 
-## 3 dakikalık gösterim
+## Three-minute demonstration
 
-1. `python run.py` çalıştırın. PuzzleLink-R, labirent, seed 1000 ile başlayın.
-2. “Tek adım” ile üç bağımsız haritanın algılayıcı çevresinde büyüdüğünü gösterin.
-3. “Başlat” seçin. R1 bilgisi / R2 bilgisi / R3 bilgisi sekmelerinden birini açın.
-4. Kuyrukta yeni/ACK bekleyen mesajları ve DATA/ACK/kayıp günlüğünü gösterin.
-5. Duraklatın. Kayıp %35, gecikme 3, bütçe 400 seçip “Uygula & sıfırla” yapın.
-6. FIFO ile aynı seed'i tekrar çalıştırın. Farklı koşulların aynı anda değiştirilmesinin
-   adil karşılaştırma sağlamadığını açıklayın; ölçümlü karşılaştırma sekmesini açın.
-7. “Deney karşılaştırması”nda 1.920 çalıştırma ve basit yöntemin daha iyi olduğu koşulları gösterin.
-8. Fiziksel Wi-Fi ölçümü yerine yerel UDP ve sanal kayıp/gecikme kullandığınızı belirtin.
+1. Run `python run.py`. Start with PuzzleLink-R, the maze layout, and seed 1000.
+2. Use the single-step control to show each robot's independent map growing around its sensor.
+3. Start playback and select the R1, R2, or R3 knowledge view.
+4. Show new observations, messages waiting for ACKs, and DATA/ACK/loss events in the log.
+5. Pause. Set loss to 35%, delay to 3 steps, and budget to 400 bytes, then apply and reset.
+6. Repeat with FIFO and the same seed. Explain why changing several conditions between
+   methods would not be a fair comparison; open the measured comparison tab.
+7. Show the 1,920-run comparison and conditions in which simpler methods perform better.
+8. Identify the connection as local UDP with simulated impairments rather than a physical
+   Wi-Fi measurement.
 
-## En çok 30 dakikalık ders sunumu akışı
+## Presentation schedule: at most 30 minutes
 
-Bu dosya konuşma/slide içerik planıdır; oluşturulmuş PowerPoint sunumu değildir.
+This document is a speaking and slide-content plan, not a generated PowerPoint presentation.
 
-| Süre | Konu | Gösterilecek kanıt |
+| Time | Topic | Evidence to show |
 | --- | --- | --- |
-| 0-3 dk | Problem, neden her mesajı göndermiyoruz? | Önerinin problem tanımı, kısıtlı bütçe |
-| 3-6 dk | Katman katkısı ve mimari | Robot gateway, UDP, controller, ACK/state |
-| 6-10 dk | Bilgi modeli ve A* | Farklı robot bilgi haritaları |
-| 10-14 dk | Supervised etiketler ve model | Eşleştirilmiş yürütme, split, MAE/R², sıfır baseline |
-| 14-18 dk | Tekli/çiftli seçim ve adaptive retry | Skor, ACK rezervasyonu, timeout |
-| 18-22 dk | Deney tasarımı | Faktörler, aynı seed, 4 yöntem |
-| 22-25 dk | Sonuçlar ve olumsuz örnekler | Tablo, FIFO hızlı/yavaş koşulları, güven aralığı |
-| 25-28 dk | Canlı demo ve sınırlamalar | Yerel UDP, 3 ajan, eksik physical Wi-Fi aşaması |
-| 28-30 dk | Sorular / süre payı | Rapor ve ham CSV |
+| 0-3 min | Problem: why not transmit every update? | Proposal problem statement and limited budget |
+| 3-6 min | Layer contribution and architecture | Robot gateway, UDP, controller, ACK/state feedback |
+| 6-10 min | Knowledge model and A* | Independent robot knowledge maps |
+| 10-14 min | Supervised labels and model | Matched rollouts, data splits, MAE/R², zero baseline |
+| 14-18 min | Single/pair selection and adaptive retries | Score, ACK reservation, timeout |
+| 18-22 min | Experiment design | Factors, matched seeds, four methods |
+| 22-25 min | Results and unfavorable cases | Tables, faster/slower cases against FIFO, confidence intervals |
+| 25-28 min | Live demo and limitations | Local UDP, three agents, outstanding physical Wi-Fi validation |
+| 28-30 min | Questions and timing buffer | Report and raw CSV |
 
-## Teslimden önce kullanıcı tarafından doğrulanacaklar
+## Items the team must verify before submission
 
-- Konu için öğretim üyesi onayı ve sınıf sunum tarihi.
-- Öneri ile yerel sürüm arasındaki tek bilgisayar kapsam değişikliğinin kabulü.
-- Raporun ekip tarafından okunması ve gerçek iki bilgisayar deneyi istenirse yapılması.
-- Ekip katkı dağılımı ve sunum slaytlarının hazırlanması. Katkı dağılımı uydurulmadı.
-- 25 Aralık 2026 final raporu teslimi. Bu çalışma dosyaları kimseye göndermez.
+- Instructor approval of the topic and the scheduled presentation date.
+- Acceptance of the local prototype as an intermediate stage of the proposed two-laptop setup.
+- Team review of the report and completion of the physical two-computer experiment if required.
+- Actual team contributions and preparation of presentation slides. Contributions have not
+  been invented or assigned by the implementation.
+- Submission of the final report by December 25, 2026. The project scripts do not submit
+  files or contact course staff.
 
-## Uzak planlayıcı gösterimi
+## Remote-controller demonstration
 
-OPERATIONS.md içindeki iki süreç komutlarıyla önce loopback üzerinde deneyin.
-Gerçek iki laptopta Laptop 2 scheduler, Laptop 1 gateway/arayüz çalıştırır.
-Fiziksel temel koşulda Kanal=Benzetim kapalı seçin. Gerçek ortam sonuçlarını
-yerel benzetim sonuçlarından ayrı klasörlerde tutun. DATA/ACK RTT'nin uygulama
-tick işleme süresini de içerdiğini anlatın. Uzak kontrol baytlarını toplam maliyetten düşmeyin.
+First use the two-process loopback commands in [OPERATIONS.md](OPERATIONS.md).
+On two physical laptops, Laptop 2 runs the scheduler and Laptop 1 runs the gateway/dashboard.
+Disable channel emulation for the physical-link baseline. Keep physical results in separate
+directories from local simulation results. Explain that DATA/ACK RTT includes application
+tick processing. Include remote control traffic when discussing total communication cost.

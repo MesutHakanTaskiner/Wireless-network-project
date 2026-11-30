@@ -238,12 +238,12 @@ def build():
         (1,'Sistem mimarisi','Sistem mimarisi ve yerel uyarlama'),
         (1,'Ana deney sonuçları','Gerçek deney sonuçları'),
         (1,'Model ve ML kontrol deneyi','Öğrenilmiş skorun kontrol deneyi'),
-        (1,'Çalışma ve iki bilgisayar kılavuzu','PuzzleLink-R: ayrıntılı çalışma ve deney kılavuzu'),
-        (2,'İki bilgisayarı başlatma komutları','11. İki bilgisayarı başlatma: tam komutlar'),
-        (2,'Ölçümlü iki bilgisayar deneyi','13. Ölçümlü iki bilgisayar deneyi'),
-        (1,'Yöntem ve ölçüm sözleşmesi','Yöntem ve ölçüm sözleşmesi'),
-        (1,'Tüm ders ve öneri kısıtları','Belgelerden çıkarılan tüm kısıtlar'),
-        (1,'Demo ve sunum akışı','Canlı gösterim ve sunum hazırlığı'),
+        (1,'Operating and two-computer guide','PuzzleLink-R: detailed operating and experiment guide'),
+        (2,'Two-computer startup commands','11. Starting two computers: complete commands'),
+        (2,'Measured two-computer experiments','13. Measured two-computer experiments'),
+        (1,'Methodology and measurement contract','Methodology and measurement contract'),
+        (1,'Course and proposal requirements','Requirements and implementation status'),
+        (1,'Demonstration and presentation','Live demonstration and presentation preparation'),
         (1,'Ek A: bütün ham deney koşulları','Ek A - Bütün ham deney koşulları'),
         (1,'Ek B: bütün kaynak kodları','Ek B - Uygulamanın bütün kaynak kodları')]
     toc=[]

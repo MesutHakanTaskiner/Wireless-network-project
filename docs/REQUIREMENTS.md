@@ -1,89 +1,99 @@
-# Belgelerden çıkarılan tüm kısıtlar
+# Requirements and implementation status
 
-Kaynaklar: `CSE 476 575 F26 Term project guidelines.pdf` (1 sayfa) ve
-`PuzzleLink-R-Proposal.pdf` (1 sayfa ve bir mimari şekli). Her iki belge metin ve sayfa
-görüntüsü üzerinden incelendi. Kullanıcı değişikliği: şimdilik tek bilgisayar, çalışan
-uygulama ve ajanların görüldüğü düzgün arayüz.
+Sources: the supplied `CSE 476 575 F26 Term project guidelines.pdf` (one page) and
+`PuzzleLink-R-Proposal.pdf` (one page with one architecture figure). Both documents were
+reviewed as extracted text and rendered pages. The requested initial scope was a working
+single-computer application with a usable interface showing the agents. A separate remote
+controller mode was subsequently added.
 
-Dersin öğretim üyesi: Prof. Dr. Hasari Çelebi.
+Course instructor: Prof. Dr. Hasari Çelebi. The original PDFs are not committed to the
+source-only repository.
 
-## Ders yönergesi: zorunluluklar
+## Mandatory course requirements
 
-| ID | Kısıt | Durum / kanıt |
+| ID | Requirement | Status and evidence |
 | --- | --- | --- |
-| G01 | AI/ML ve mobil iletişim ağları uygulaması | Görev faydasını öğrenen model, robotlar, UDP ve kanal benzetimi |
-| G02 | İnternet mekanizmasını AI ajanları için yeniden tasarlama | Uygulama katmanı mesaj önceliklendirmesi ve güvenilirlik |
-| G03 | Seçilebilir alanlar: application, transport, network, data link, physical veya yeni katman | Öneri uygulama katmanını seçer; diğer tüm katmanları değiştirme zorunluluğu yok |
-| G04 | Routing, forwarding, addressing, protocols vb. mekanizmalar seçilebilir | UDP üzerinde DATA/ACK ve planlayıcı protokolü |
-| G05 | Proje konusunu öğretim üyesi onaylamalı | Onay durumu sağlanan belgelerden bilinmiyor; kullanıcı/öğretim üyesi doğrulamalı |
-| G06 | Kod yazılması zorunlu | Python ve JavaScript kaynakları mevcut |
-| G07 | Bireysel veya grup olabilir | Öneride 3 kişilik grup seçilmiş |
-| G08 | Öneri en çok 1 sayfa ve 1 mimari şekli | Sağlanan öneri 1 sayfa, Figure 1 tek mimari şekil |
-| G09 | Öneri teslimi 19 Ekim 2026, 10 puan | Tarih belgeden çıkarıldı; e-posta gönderimi yapılmadı |
-| G10 | Öneri alıcısı Arif Burak Dikmen, a.dikmen2022@gtu.edu.tr | Yönergedeki teslim adresi; iletişim kurulmadı |
-| G11 | Sunum en çok 30 dakika | `DEMO.md` içinde 28 dakika anlatım + 2 dakika pay planı |
-| G12 | Sunum dersin son 7 haftasında | Kesin sınıf tarihi belgede yok; program kullanıcı tarafından doğrulanmalı |
-| G13 | Sunum 30 puan | Teslim gereksinimi kaydedildi; sunum henüz yapılmadı |
-| G14 | Final raporu 25 Aralık 2026, 60 puan | Üretilen rapor yerel sürümün sonuçları ve kaynak kodlarını içerir |
-| G15 | Tüm sonuçlar ve kodlar tek rapor içinde | Rapor: yöntem, sonuç tabloları, tüm ham deney satırları, kaynak kod ekleri ve gömülü CSV/JSON |
+| G01 | Apply AI/ML to mobile communication networks | Learned task-utility model, robot agents, UDP, and channel emulation |
+| G02 | Redesign an Internet mechanism for AI agents | Application-layer message prioritization and reliability |
+| G03 | Eligible layers: application, transport, network, data link, physical, or new layers | The proposal selects the application layer; changing every layer is not required |
+| G04 | Routing, forwarding, addressing, protocols, and related mechanisms may be selected | DATA/ACK protocol and scheduling over UDP |
+| G05 | The instructor must approve the topic | Approval cannot be verified from the supplied documents; the team/instructor must confirm it |
+| G06 | The project must include code writing | Python and JavaScript source code is available |
+| G07 | Individual or group work is allowed | The proposal identifies a three-person group |
+| G08 | Proposal: at most one page and one architecture figure | The supplied proposal contains one page and one Figure 1 architecture diagram |
+| G09 | Proposal deadline: October 19, 2026; 10 points | Recorded from the guidelines; no submission email was sent |
+| G10 | Proposal recipient: Arif Burak Dikmen, a.dikmen2022@gtu.edu.tr | Submission address recorded; no contact was made |
+| G11 | Presentation: at most 30 minutes | DEMO.md allocates 28 minutes to content and two minutes to questions/buffer |
+| G12 | Presentation during the last seven weeks of class | The document gives no exact class date; the team must verify the schedule |
+| G13 | Presentation: 30 points | Requirement recorded; the class presentation has not taken place |
+| G14 | Final report deadline: December 25, 2026; 60 points | A report covering the implementation, results, and code was generated locally; reports are not committed |
+| G15 | All results and code must be included in one report | Local report generation includes methods, result tables, raw runs, source appendices, and embedded CSV/JSON artifacts |
+| G16 | The report must use IEEE format | Added in the later course instruction; an IEEE-style review draft can demonstrate the layout |
+| G17 | The report must contain at least three pages; no maximum length | Added in the later course instruction; the final student-authored report must satisfy this minimum |
+| G18 | AI may be used for grammar, but not to generate report content | Added in the later course instruction. An AI-generated review draft does not satisfy this authorship restriction and must not be represented as grammar-only assistance |
 
-## Önerinin teknik taahhütleri
+## Technical commitments in the proposal
 
-| ID | Gereksinim | Yerel sürümde durum |
+| ID | Requirement | Implementation status |
 | --- | --- | --- |
-| P01 | Proje adı: PuzzleLink-R, Task-Aware Message Scheduling and Retransmission for Wireless Robot Agents | Kod ve arayüzde kullanıldı |
-| P02 | Grup: Mesut Hakan Taşkıner (254201001059), Sertuğ Kumru (254201001048), Seda Nur Kılıç (254201001066) | Önerideki grup bilgisi, rapora aktarıldı |
-| P03 | Kapasitesi sınırlı ve güvenilir olmayan link üzerinde işbirlikçi robotlar | 3 robot, kontrollü kayıp/gecikme ve token bütçesi |
-| P04 | Alıcının görevine göre tekli veya çiftli gözlem seçimi | Model, tekli ve en çok 2 gözlem içeren paketleri puanlar |
-| P05 | Yeni gönderim, ACK'siz mesajı tekrar gönderme ve erteleme arasında seçim | Ortak aday kümesi, yeni/tekrar sayaçları, sıfır faydada erteleme |
-| P06 | Katkı uygulama katmanında, UDP üzerinde | `protocol.py`, `engine.py` |
-| P07 | IP routing, Wi-Fi MAC ve fiziksel protokoller değişmeyecek | OS UDP/IP kullanılıyor; alt katman değişikliği yok |
-| P08 | Laptop 1 üç robot ve bağımsız haritalar | Yerel simülatör veya uzak mod gateway; 3 bağımsız `Robot.known` |
-| P09 | Laptop 2 alıcı başına yeni/ACK'siz kuyruk ve planlayıcı | remote.py bağımsız UDP planlayıcı süreci; gerçek dünya haritası olmadan alıcı/konum anahtarlı kuyruk |
-| P10 | Gateway yalnızca hedef robota uygular | DATA robot alanı ile ayrı harita güncellenir |
-| P11 | ACK ve robot durumu geri bildirim | Gerçek UDP DATA, ACK ve state datagramları |
-| P12 | Gerçek iki laptop, telefon hotspot üzerinden Wi-Fi/UDP | İki uç nokta ve iki süreç modu test edildi; fiziksel iki cihaz/hotspot ölçümü yapılmadı. OPERATIONS.md tam komutları ve deney planını içerir |
-| P13 | Robot özelinde mesafe ve engel tabanlı sade kanal | Sanal AP mesafesi + görüş hattındaki engeller ile kayıp; adım tabanlı gecikme/jitter |
-| P14 | Yazılımsal bozulma ile fiziksel Wi-Fi ölçümleri ayrılmalı | Arayüz, sonuç metadata ve raporda açık ayrım; fiziksel ölçüm yok |
-| P15 | Hafif supervised model | Gradient boosting / random forest kalibrasyon karşılaştırması; seçilen model metadata.json içinde |
-| P16 | Gözlem konumu/yaşı, alıcının rota/görev durumu, ACK geçmişi ve son link koşulları | 18 özellik; deneme sayısı, son 32 ACK/timeout olayı, ACK oranı, RTT ve son ACK yaşı kullanılır. Veri azsa raporlanmış haritaya dayalı kanal önseli kullanılır |
-| P17 | Tek veya çiftin seyrüsefer faydasını öğrenme | Aynı regresör, aday sayısı ve çift ilişkisi özellikleriyle doğrudan çift tahmini; tekli skorların toplamı kullanılmaz |
-| P18 | Eğitim etiketi alternatif teslim kararlarıyla eşleştirilmiş simülasyon | Aynı gerçek harita/konum/yerel bilgi için teslimli ve teslimsiz robot yürütmesi farkı |
-| P19 | Görülmemiş harita ve görev senaryolarında değerlendirme | Eğitim 100..125, kalibrasyon 200..209, geliştirme 300..307, son test 400..411, deney 1000..1009. Köşe ve rastgele hedef görevleri |
-| P20 | Python grid-world ve A* | `world.py` |
-| P21 | Canlı görselleştirme | Türkçe web arayüzü, animasyonlu robotlar/rotalar, bireysel haritalar, kuyruk ve günlük |
-| P22 | FIFO + fixed retransmission | `fifo` |
-| P23 | Single-message utility + adaptive retransmission | `single` |
-| P24 | Pair-aware utility + fixed retransmission | `pair_fixed` |
-| P25 | Tam PuzzleLink-R yöntemi | `puzzlelink`: çiftli seçim ve görev/güncellik duyarlı tekrar |
-| P26 | Kayıp, gecikme, iletişim bütçesi ve harita değiştirilmeli | Tam faktöriyel 3 düzen × 2 kayıp × 2 gecikme × 2 bütçe × 2 görev × 10 seed × 4 yöntem = 1.920 |
-| P27 | Görev tamamlama oranı ve zamanı | Tamamlayanlar ortalaması ve başarısızlık cezalı süre ayrı kaydedilir |
-| P28 | Faydalı güncellemelerin zamanında teslimi | `timely_deliveries`, `useful_deliveries`, `useful_timely_updates` ve teslim oranları; tanımlar yöntem belgesinde |
-| P29 | ACK ve retry dahil toplam gönderilen bayt | JSON + UDP/IPv4 başlıkları; veri/ACK/state ayrı ve toplam |
-| P30 | Tekrar sayısı ve karar gecikmesi | Gözlem bazında tekrar sayısı, kararda duvar saati mean/p95 |
-| P31 | Basit yöntemlerin daha iyi olduğu durumlar da raporlanmalı | FIFO'ya karşı hızlı/yavaş koşul sayıları ve tüm ham satırlar raporda |
-| P32 | Eğitilmiş model, tekrarlanabilir deney, canlı demo | Model artefaktı, komutlar, seed'ler, CSV/JSON, canlı uygulama |
-| P33 | Kaynak kod, değerlendirme ve sınırlamalar final raporunda | `scripts/build_report.py` yeniden üretir |
-| P34 | İki gözlemin birlikte teklerden daha fazla yarar sağlayabilmesi | Çift skoru doğrudan öğrenilir. Yalnız engel güncellemesi kullanan kapsamda “iki tekli de anlık rotayı değiştirmiyor ama çift değiştiriyor” iddiası kanıtlanmaz; bunu başardığı iddia edilmez |
+| P01 | PuzzleLink-R: Task-Aware Message Scheduling and Retransmission for Wireless Robot Agents | Project identity used in the code and dashboard |
+| P02 | Team: Mesut Hakan Taşkıner (254201001059), Sertuğ Kumru (254201001048), Seda Nur Kılıç (254201001066) | Team information retained from the proposal and included in the locally generated report |
+| P03 | Cooperative robots communicating over capacity-limited, unreliable links | Three robots, controlled loss/delay, and a token budget |
+| P04 | Select single or paired observations according to the recipient's task | The model scores packets containing one or at most two observations |
+| P05 | Choose between new transmission, retrying an unacknowledged message, and deferral | Shared candidate selection, new/retry accounting, and utility-based deferral |
+| P06 | Application-layer contribution implemented over UDP | protocol.py and engine.py |
+| P07 | Leave IP routing, Wi-Fi MAC, and physical protocols unchanged | OS UDP/IP sockets; no lower-layer modifications |
+| P08 | Laptop 1 simulates three robots with separate maps | Local simulator or remote-mode gateway; three independent Robot.known dictionaries |
+| P09 | Laptop 2 maintains per-recipient new/unacknowledged queues and schedules messages | remote.py provides an independent UDP controller with recipient/cell queues and no hidden world map |
+| P10 | The gateway applies updates only to the target robot | The DATA robot field selects the individual map |
+| P11 | ACK and robot-state feedback | Real UDP DATA/ACK; local state datagrams and remote state/control RPC over UDP |
+| P12 | Two physical laptops exchanging UDP over a phone hotspot | Endpoint and independent-process modes were tested; physical two-device/hotspot measurement is outstanding. OPERATIONS.md supplies commands and the experiment plan |
+| P13 | Simplified robot-specific channel based on distance and obstacles | Virtual AP distance and line-of-sight obstacles affect loss; delay/jitter use simulation ticks |
+| P14 | Separate injected impairments from physical Wi-Fi measurements | Explicit separation in the dashboard, metadata, and report; no physical Wi-Fi measurement is claimed |
+| P15 | Lightweight supervised model | Gradient-boosting/random-forest calibration comparison; the selected model is recorded in metadata.json |
+| P16 | Observation location/age, recipient route/task state, ACK history, and recent link conditions | Eighteen features; attempt count, latest 32 ACK/timeout outcomes, ACK rate, RTT, and time since last ACK; a reported-map prior is used with limited feedback |
+| P17 | Learn navigation benefit for a single update or pair | Direct pair prediction using the same regressor with candidate-count and pair-relation features; single scores are not simply summed |
+| P18 | Generate labels from matched simulation runs with alternative delivery decisions | Delivery and no-delivery rollouts start from the same world, position, goal, and local knowledge |
+| P19 | Evaluate unseen maps and task scenarios | Training 100..125, calibration 200..209, development 300..307, final test 400..411, experiments 1000..1009; corner and random tasks |
+| P20 | Python grid-world simulator and A* | world.py |
+| P21 | Live visualization | Web dashboard with animated robots/routes, individual knowledge maps, queue, and event log |
+| P22 | FIFO with fixed retransmission | fifo |
+| P23 | Single-message utility with adaptive retransmission | single |
+| P24 | Pair-aware utility with fixed retransmission | pair_fixed |
+| P25 | Complete PuzzleLink-R mechanism | puzzlelink combines pair-aware selection with task/obsolescence-aware retries |
+| P26 | Vary loss, delay, communication budget, and map configuration | Full factorial: three layouts, two losses, two delays, two budgets, two task modes, ten seeds, four methods = 1,920 runs |
+| P27 | Task completion rate and time | Finished-task mean and failure-penalized completion time are recorded separately |
+| P28 | Timely delivery of useful updates | timely_deliveries, useful_deliveries, useful_timely_updates, and their defined delivery rates |
+| P29 | Total transmitted bytes including ACKs and retries | Logical JSON plus IPv4/UDP headers; DATA/ACK/state components and remote framing/control counters |
+| P30 | Retransmission count and decision latency | Observation-level retry count and wall-clock mean/p95 decision latency |
+| P31 | Report cases where simpler methods perform better | Faster/slower cases against FIFO and all raw conditions; learned/heuristic/zero utility controls |
+| P32 | Trained model, reproducible experiments, and live demonstration | Training and evaluation commands, deterministic seeds, generated CSV/JSON, and the running application |
+| P33 | Include source code, evaluation, and limitations in the final report | scripts/build_report.py generates the local report; generated reports are intentionally untracked |
+| P34 | Two observations can be more useful together than individually | Pair utility is learned directly and a counterfactual nonadditivity witness is reproducible. The obstacle-only implementation does not establish the stronger claim that neither single changes the immediate route while the pair does |
 
-## Uygulama kararları ve belge dışında eklenmeyen varsayımlar
+## Implementation choices and assumptions
 
-- Ders yönergesi belirli programlama dili, arayüz çerçevesi, minimum deney sayısı, belirli
-  ML algoritması, belirli grid boyutu, zorunlu rapor dili veya sayfa sayısı istemiyor.
-- 23 × 23 grid, 10 seed, 150 adım, yerel HTTP arayüzü ve model hiperparametreleri uygulama
-  kararlarıdır; dersin koyduğu kısıtlar gibi sunulmaz.
-- Görev boyunca hedef sabittir; koşullar arasında köşe veya rastgele başlangıç/hedefler değişir. unknown=free iyimser planlama ve radius=2 sensör kullanılır.
-- Statik dünya varsayımıyla sadece engel gözlemleri paylaşılır. Hareketli engeller, ölçüm
-  gürültüsü, bilgi güvenilirliği, yol hakkı/robot çarpışmaları kapsam dışıdır.
-- Gözlemler kuyrukta 45 adım yaş veya 4 denemede elenir. Kuyrukta aynı alıcı/hücre yinelenmez.
-- Tüm adaylar tek bütçeyi kullanır. Bütçe DATA ve her deneme için ayrılan ACK maliyetidir;
-  uplink durum raporları toplam maliyete dahildir fakat planlayıcı bütçesinin dışındadır.
-- Model girişindeki loss/delay, son 32 ACK/timeout olayı ile güncellenen kalite kestirimidir.
-  Başlangıç önseli yapılandırılan taban kayıp ve raporlanan haritaya dayanır. Gerçek Wi-Fi
-  kalitesi ölçülmüş değildir. Gerçek engel haritası planlayıcıya kalite girdisi sağlamaz.
+- The course guidelines do not prescribe a programming language, UI framework, minimum
+  number of experiments, specific ML algorithm, grid size, report language, or report length.
+- The 23 × 23 grid, ten experiment seeds, 150-step horizon, local HTTP interface, and model
+  hyperparameters are implementation choices rather than course-mandated limits.
+- Goals are fixed during a run; corner or random start/goal assignments vary between runs.
+  Navigation is optimistic (`unknown=free`) and sensing radius is 2.
+- Only obstacle observations are shared under a static-world assumption. Moving obstacles,
+  noisy sensing, observation trust, right-of-way, and robot-to-robot collisions are outside
+  the current model.
+- Observations expire after 45 ticks or four attempts. Each recipient/cell appears once
+  in the queue.
+- All candidate DATA transmissions and retries use one budget, including a reserved ACK
+  cost per attempt. State uplink is measured in total cost but lies outside this budget.
+- Model loss/delay inputs are quality estimates updated from the last 32 ACK/timeout
+  outcomes. The initial prior uses configured base loss and the reported map. Physical
+  Wi-Fi quality has not been measured. The controller's quality inputs do not use the
+  hidden ground-truth obstacle map.
 
-## Henüz dış dünyada tamamlanmamış teslimler
+## Outstanding external activities
 
-Konu onayının doğrulanması, fiziksel iki bilgisayar/hotspot deneyi, gerçek Wi-Fi ölçüm raporu,
-sınıfta sunum ve raporun ders sistemine/ilgili kişiye teslimi. Kullanıcının şimdiki isteği
-olan tek bilgisayar sürümü bu işlerin tamamlandığı anlamına gelmez.
+The team must verify instructor approval, perform the physical two-computer/hotspot
+experiment, document its physical-link measurements, present in class, and submit the final
+report. Completing the software prototype does not mean these external activities have
+been completed. See [OPERATIONS.md](OPERATIONS.md) for the physical experiment procedure.

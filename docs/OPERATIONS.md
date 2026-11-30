@@ -1,277 +1,324 @@
-# PuzzleLink-R: ayrıntılı çalışma ve deney kılavuzu
+# PuzzleLink-R: detailed operating and experiment guide
 
-## 1. Sistem neyi araştırıyor?
+## 1. Research question
 
-Üç robot aynı ortamı ayrı ayrı keşfeder. Bir robotun öğrendiği engel, başka bir robotun
-gereksiz bir koridora girmesini önleyebilir. İletişim bütçesi sınırlı olduğu için her gözlemi
-hemen göndermek mümkün değildir. PuzzleLink-R, hangi gözlemin hangi alıcının görevine yarar
-sağlayacağını tahmin eder. Tek güncelleme, iki güncellemeyi içeren paket ve ACK gelmeyen bir
-gözlemin tekrar gönderimi aynı bütçeden karşılanır. Fayda yetersizse gönderim ertelenir.
+Three robots explore the same environment independently. An obstacle discovered by one
+robot can prevent another from entering an unhelpful corridor. Limited communication
+capacity prevents every observation from being sent immediately. PuzzleLink-R estimates
+which observations will benefit each recipient's navigation task. A single update, a
+two-update packet, and a retry of an unacknowledged observation compete for one budget.
+Transmission can be deferred when estimated utility is insufficient.
 
-Buradaki ajanlar A* ile hareket eden yazılımsal robotlardır. Planlama modelinin görevi mesaj
-faydasını öğrenmektir. Sistem bir LLM servisi çağırmaz, internet veya API anahtarı istemez.
-Gerçek robot donanımı, ROS, hareketli engel ve robotlar arası çarpışma modeli yoktur.
+The agents are simulated robots using A* navigation. The learned model estimates message
+utility. The system does not call an LLM service or require Internet access or an API key.
+Physical robot hardware, ROS, moving obstacles, and inter-robot collision avoidance are
+outside the current implementation.
 
-## 2. Dosyalar ve sorumluluklar
+## 2. Files and responsibilities
 
-| Dosya | Sorumluluk |
+| File | Responsibility |
 | --- | --- |
-| world.py | Harita, farklı görevler, sensör, A*, robot hareketi, karşıolgusal yürütme |
-| model.py | Alıcı bilgisi üzerinden 18 özellik, model yükleme, kestirim |
-| train_improved.py | Eğitim/kalibrasyon/son test ayrımı ve seyrek fayda kalibrasyonu |
-| engine.py | Kuyruk, bütçe, dört yöntem, ACK geçmişi, tekrar ve metrikler |
-| protocol.py | Yerel UDP ve deterministik yazılımsal kanal |
-| remote.py | Bağımsız planlayıcı, UDP DATA/ACK, parçalı kontrol protokolü |
-| server.py | Yerel HTTP API, arayüz ve simülasyon çalıştırıcısı |
-| experiments.py | Eşleştirilmiş 1.920 koşulluk yerel deney |
-| run_ablation.py | Aynı çift/adaptif mekanizmada öğrenilmiş/heuristic/sıfır fayda karşılaştırması |
-| run_remote_experiment.py | Fiziksel ağ veya iki süreç üzerinden dört yöntemi kaydetme |
-| run_tests.py | Python ve JavaScript testlerini çalıştırıp kanıt dosyası üretme |
+| world.py | Maps, task generation, sensing, A*, movement, and counterfactual rollouts |
+| model.py | Eighteen features from recipient information, model loading, and inference |
+| train_improved.py | Training/calibration/final-test separation and sparse-utility calibration |
+| engine.py | Queues, budget, four methods, ACK history, retries, and metrics |
+| protocol.py | Local UDP and deterministic channel impairment |
+| remote.py | Independent scheduler, UDP DATA/ACK, and fragmented control protocol |
+| server.py | Local HTTP API, dashboard, and simulation runner |
+| experiments.py | Matched 1,920-run local comparison |
+| run_ablation.py | Learned/heuristic/zero utility control with the same pair/adaptive mechanism |
+| run_remote_experiment.py | Record four methods over a real network or two local processes |
+| run_tests.py | Run Python and JavaScript tests and save verification evidence |
 
-## 3. Bir simülasyon adımında neler oluyor?
+## 3. What happens during one simulation step?
 
-1. Simülasyon tick sayacı bir artar. Token bütçesine B bayt eklenir, birikim en çok 2B'dir.
-2. Gecikmesi dolan DATA ve ACK olayları işlenir. Gelen DATA sadece hedef robotun haritasını
-   değiştirir. Aynı gözlem id'si ikinci kez uygulanmaz; tekrar paketine yine ACK üretilir.
-3. Her robot Manhattan yarıçapı 2 olan sensörüyle çevresini öğrenir. Bilinmeyen hücreler
-   A* açısından geçilebilir varsayılır. Robot, öğrendiği engellerle rotasını yeniden hesaplar.
-4. Robot durumu ve yeni engel gözlemleri planlayıcıya raporlanır. Her alıcı/hücre için tek bir
-   gözlem oluşturulur. Kaynak robot kendisine mesaj göndermez.
-5. Planlayıcı ACK almış, görevi bitmiş, 45 tick'ten yaşlı veya 4 denemeye ulaşmış adayları eler.
-   Adaptif yöntem ayrıca alıcının zaten bildiği hücreyi eler ve RTT'ye göre zaman aşımı uygular.
-6. Tekli adaylar ve alıcı başına rotaya en yakın en çok 8 adayın çiftleri değerlendirilir.
-   Tüm çiftler üzerinde optimal arama yapılmaz. Aynı gözlem bir kararda iki kez seçilemez.
-7. Seçilen DATA paketleri gönderilir. Her paket için olası ACK maliyeti peşin ayrılır.
-   Veri kaybolursa ayrılmış ACK bütçesi geri verilmez. Bu, muhafazakâr bütçe hesabıdır.
-8. Gecikmesiz teslimler işlenir. Robotlar kendi güncel haritalarında bir hücre ilerler.
-9. Tüm robotlar hedefe ulaşınca veya 150 tick dolunca koşul biter. Uçuşta kalan paketlerin
-   sonradan teslimi için deney uzatılmaz; bu tüm yöntemler için aynı bitiş kuralıdır.
+1. Increment the simulation tick. Add `B` bytes to the token bucket, up to a capacity of `2B`.
+2. Process DATA/ACK events whose delay has elapsed. DATA changes only the target robot's
+   map. An observation ID is applied once, while duplicate packets still generate ACKs.
+3. Each robot senses its Manhattan-radius-2 neighborhood. Unknown cells are initially
+   assumed traversable. Robots recompute routes using their known obstacles.
+4. Report robot state and newly discovered obstacles. Each recipient/cell gets one
+   observation identity; the source robot does not send the observation to itself.
+5. Remove acknowledged observations, completed recipients, observations older than 45 ticks,
+   and observations that have exhausted four attempts. Adaptive methods also discard
+   already-known cells and use RTT-dependent retry eligibility.
+6. Evaluate single candidates and, where supported, pairs from at most eight route-proximate
+   candidates per recipient. This is not an exhaustive search. A candidate cannot be selected
+   twice in the same decision.
+7. Transmit selected DATA packets and reserve possible ACK cost in advance. The reserved
+   ACK cost is not refunded when DATA is lost; this is conservative budget accounting.
+8. Process immediate deliveries. Robots replan with their updated maps and move one cell.
+9. End the episode when all tasks finish or 150 ticks elapse. The episode is not extended
+   solely to drain outstanding packets. The same termination rule applies to every method.
 
-Bir tick gerçek hayatta bir saniye değildir. Arayüzde 1x/4x/12x hız yalnız oynatmayı değiştirir.
-Uzak deneyde --tick-seconds hareket fırsatları arasındaki hedef duvar saati aralığını belirler.
+A tick is not necessarily one real-world second. Dashboard playback speed changes the
+visualization rate. In remote experiments, `--tick-seconds` specifies the target wall-clock
+interval between movement opportunities.
 
-## 4. Robotlar ne biliyor?
+## 4. What information do the robots have?
 
-Gerçek dünya engelleri simülatörde tutulur. Her robotun ayrı `known` sözlüğü vardır.
-Sensör hücreyi 0=geçilebilir veya 1=engel olarak kaydeder. İletişimde yalnız engel gözlemleri
-paylaşılır. Model özellikleri alıcının raporladığı konum, hedef, rota ve bilinen haritayı görür.
-Uzak planlayıcı gerçek dünya haritasını oluşturmaz ve kendisine bu harita gönderilmez.
+The simulator owns the ground-truth obstacle map. Each robot has a separate `known`
+dictionary: `0` means traversable and `1` means obstacle. Only obstacle observations are
+shared. Model features use reported recipient position, goal, route, and knowledge.
+The remote controller neither constructs nor receives the hidden world map.
 
-Harita türleri depo, labirent ve dağınık engellerdir. Görev türleri sabit köşe hedefleri ve
-seed ile üretilen rastgele başlangıç/hedeflerdir. Rastgele hedefler aynı erişilebilir bölgede
-ve başlangıçtan en az 11 Manhattan hücresi uzakta seçilir. Robotların birbirine yol verme
-ve çarpışma engelleme davranışı bu deneyin konusu değildir.
+Layouts are warehouse, maze, and scattered obstacles. Tasks use fixed corners or seeded
+random starts/goals. Random goals belong to the same reachable component as the start and
+are at least 11 Manhattan cells away. Robots do not model mutual right-of-way or collision
+avoidance in this communication experiment.
 
-## 5. Model nasıl eğitiliyor?
+## 5. How is the model trained?
 
-Aynı gerçek harita, robot konumu, hedef, yerel bilgi ve sensör kuralından iki yürütme başlar:
-birinde aday gözlem teslim edilmez, diğerinde tek veya çift gözlem anında teslim edilir.
-Etiket, teslimsiz hareket sayısı eksi teslimli hareket sayısıdır. Pozitif değer tasarruftur.
-Etiket üretiminin 100 hareket sınırı vardır. Bu sürede bitmeyen yürütme için 100 + kalan
-Manhattan mesafesi kullanılır. Etiket tek robotun faydasıdır, tüm çok ajanlı ağın optimal getirisi değildir.
+Two navigation rollouts start from the same ground-truth world, robot position, goal,
+local knowledge, and sensing rules. One receives no candidate delivery; the other immediately
+receives the candidate single update or pair. The label is the movement cost without
+delivery minus the movement cost with delivery. A positive label represents saved movement.
+Rollouts have a 100-move horizon. An unfinished rollout costs 100 plus remaining Manhattan
+distance. Labels estimate one robot's utility rather than an optimal multi-agent network return.
 
-18 özellik; mesaj sayısı, rotayı kesme, konum/hedef mesafeleri, yaş, deneme sayısı, tahmini
-kayıp/gecikme, rota uzunluğu, bilinen harita oranı, varsayımsal rota farkı, çiftin yakınlığı ve
-ayrımı, rota komşuluğu, ACK oranı, RTT ve son ACK yaşını içerir. Varsayımsal rota hesabı da
-yalnız alıcının bildiği engelleri ve gönderilecek adayları kullanır.
+The 18 features include candidate count, route intersections, position/goal distances, age,
+attempt count, estimated loss/delay, route length, known-map fraction, hypothetical route
+change, pair proximity/separation, route proximity, ACK rate, RTT, and time since the last
+ACK. Hypothetical route calculations use reported knowledge and the candidate updates,
+not the hidden map.
 
-Eğitim harita seed'leri 100-125, model seçimi/kalibrasyon 200-209'dur. 300-307 geliştirme
-tanılamasında kullanılmıştır. Son test 400-411'dir ve model seçiminde kullanılmaz.
-Sonuç deneylerinin seed'leri 1000-1009'dur. Bir haritanın satırları farklı kümelere bölünmez.
-Eğitim ve son test hem köşe hem rastgele görevler içerir. ACK ile ilgili eğitim özellikleri
-sentetik önsellerdir; gerçek zamanlı ACK geçmişleri çalışma sırasında oluşur.
+Training map seeds are 100..125, calibration/model-selection seeds are 200..209, and
+development diagnostics use 300..307. Final testing uses 400..411 and does not select model
+parameters. Scheduler experiments use 1000..1009. Rows from the same map are not split
+between partitions. Training and final testing include both corner and random tasks.
+Training ACK features use synthetic priors; online ACK histories arise during execution.
 
-Gradient boosting ve random forest adayları kalibrasyon kümesinde karşılaştırılır.
-Seyrek pozitif etiketler için kestirim eşiği ve ölçek katsayısı kalibrasyonla seçilir.
-Tahminlerin tamamen sıfıra çökmesini engellemek için kalibrasyonda en az %5 pozitif çıktı
-şartı vardır. Seçim kuralı ve bütün aday puanları `models/metadata.json` dosyasında saklanır.
-Sıfır model MAE ve RMSE değerleri de kaydedilir. Son test daha sonra bir kez değerlendirilir.
-MAE'de sıfır modelin hâlâ daha iyi olması mümkündür; bu sonuç raporda saklanmaz.
+Gradient-boosting and random-forest candidates are compared on calibration data. A utility
+cutoff and scale address sparse positive labels. At least 5% of calibration predictions
+must be nonzero to avoid selecting a model that defers all communication. The selection
+rule and all candidate scores are stored in `models/metadata.json`. Zero-predictor MAE and
+RMSE are also recorded. The final test is evaluated after selection. Lower zero-predictor
+MAE remains a possible unfavorable result and is disclosed.
 
-## 6. Dört yöntemin farkı
+## 6. Differences between the four methods
 
-| Yöntem | Yeni gözlemler | Tekrar gönderim |
+| Method | New observations | Retransmission |
 | --- | --- | --- |
-| FIFO | Geliş sırası, tekli paket | 4 tick sabit timeout, en çok 4 deneme |
-| Single utility | Öğrenilmiş tekli fayda/bayt | Görev/güncellik ve tahmini RTT duyarlı |
-| Pair + fixed | Öğrenilmiş tekli veya çift fayda/bayt | 4 tick sabit timeout, en çok 4 deneme |
-| PuzzleLink-R | Öğrenilmiş tekli veya çift fayda/bayt | Görev/güncellik ve tahmini RTT duyarlı |
+| FIFO | Arrival order, single-update packets | Fixed 4-tick timeout, at most four attempts |
+| Single utility | Learned single-update utility per byte | Task/obsolescence-aware, estimated-RTT-dependent |
+| Pair + fixed | Learned single/pair utility per byte | Fixed 4-tick timeout, at most four attempts |
+| PuzzleLink-R | Learned single/pair utility per byte | Task/obsolescence-aware, estimated-RTT-dependent |
 
-Skor = max(0, tahmini görev faydası) × (1 - tahmini kayıp) × exp(-tahmini gecikme/25) / maliyet.
-Greedy seçim yapılır. Çift faydası modele doğrudan sorulur, iki tekli skorun toplamı alınmaz.
-Çift paketlemenin başlık tasarrufu ile görevdeki tamamlayıcı fayda ayrı etkilerdir.
-`run_ablation.py` aynı çift/adaptif algoritmada model yerine açık formüllü heuristic ve
-sıfır skor kullanarak ML katkısını ayrıca sorgular. Tam mekanizmanın her ölçütte en iyi
-olması beklenen veya garanti edilen bir sonuç değildir.
+`score = max(0, predicted_utility) * (1-estimated_loss) * exp(-estimated_delay/25) / cost`.
 
-## 7. ACK, kayıp ve tekrar nasıl ayrılıyor?
+Selection is greedy. Pairs are scored directly rather than by summing single predictions.
+Shared packet overhead and complementary task utility are different effects.
+`run_ablation.py` keeps pair/adaptive scheduling and substitutes a specified heuristic or
+zero scores for the model. No method is assumed or guaranteed to win every metric.
 
-ACK gelmemesi DATA'nın kaybolduğu anlamına gelmeyebilir; ACK de kaybolmuş olabilir.
-Bu nedenle gözlem id'si alıcıda yinelenmeyi önler, ama her tekrar paketine ACK üretilir.
-Son 32 denemenin ACK/timeout sonucundan yumuşatılmış ACK oranı hesaplanır. Başlangıç önseli
-4 örnek ağırlığındadır. Simetrik link varsayımıyla p_hat = 1 - sqrt(ACK_oranı) kullanılır.
-RTT, başarılı ACK'lerin tick farklarının ortalamasıdır. Adaptif timeout en az 4 tick olmak
-üzere ceil(RTT_hat)+3'tür. Yapay kanal açıkken 2D+4 tick içinde ACK gelmeyen deneme başarısız sayılır.
+## 7. ACKs, loss, and retries
 
-Yerel kanal kaybı taban kayıp, sanal AP mesafesi ve AP-robot çizgisindeki engellerle hesaplanır.
-Gerçek engelleri yalnız kanal benzetimi kullanır. Planlayıcının önseli raporlanmış engellere
-dayanır. Kayıp ve jitter seed/yön/id/deneme anahtarından deterministik üretilir.
-Uzak modda yapay DATA kaybı/gecikmesi gateway'de, ACK kaybı/gecikmesi gönderilmeden önce
-gateway'de uygulanır. Gerçek LAN kaybı bunun üzerine eklenebilir. Kontrol RPC tekrarları
-DATA teslimini garanti etmez ve kayıp DATA'yı sessizce yeniden göndermez.
+Missing ACKs may reflect either DATA loss or ACK loss. Observation IDs prevent repeated map
+application, while every received retry generates another ACK. A smoothed ACK rate uses
+the last 32 attempt outcomes with a four-sample prior. Under a symmetric-link assumption,
+`p_hat = 1-sqrt(ACK_rate)`. Estimated RTT is the mean successful ACK tick difference.
+Adaptive timeout is at least four ticks and otherwise `ceil(RTT_hat)+3`.
+An attempt with no ACK by `2D+4` ticks is classified as unsuccessful by the feedback tracker.
 
-## 8. Bayt ve zaman sayaçlarını okuma
+Local channel loss uses base loss, virtual AP distance, and obstacles on the AP-to-robot ray.
+Only channel emulation uses ground-truth obstacles; the scheduler prior uses reported
+obstacles. Loss and jitter are deterministic functions of seed, direction, ID, and attempt.
+In remote mode the gateway applies emulated DATA loss/delay on receipt and emulated ACK
+loss/delay before transmission. Real LAN loss can occur in addition. Control RPC retries
+do not guarantee DATA delivery or silently retransmit lost DATA.
 
-| Sayaç | Anlamı |
+## 8. Reading byte and time counters
+
+| Counter | Meaning |
 | --- | --- |
-| bytes_total | Mantıksal JSON DATA + ACK + state, her datagram için 28 bayt IPv4/UDP başlığı dahil |
-| data_bytes / ack_bytes / state_bytes | Bu toplamın bileşenleri; tekrarlar dahil |
-| budget_spent | Gönderim + olası ACK için peşin ayrılan bütçe |
-| retransmissions | İlk denemeden sonra tekrar gönderilen gözlem sayısı; çift pakette iki olabilir |
-| useful_timely_updates | Bitmemiş görevde, önceden bilinmeyen ve mevcut rota üstünde olan yeni engel güncellemesi |
-| decision_ms_mean / p95 | Özellik çıkarımı, tahmin, seçim ve gönderim içeren duvar saati karar süresi |
-| remote.gateway_wire | Gateway'de gerçekten gönderilen/alınan imzalı UDP çerçeve baytları, kontrol dahil |
-| remote.controller_wire | Planlayıcının son karar anındaki çerçeve sayaçları; o cevabın gönderilmesinden önce alınmış snapshot |
-| remote.rpc_ms | Kontrol isteği-cevabı süresi, ağ + parçalama + hesaplama + varsa kontrol tekrarları |
-| remote.data_ack_rtt_ms | DATA gönderiminden ACK alınmasına kadar gerçek duvar saati, tick işleme ve yapay gecikme dahil |
+| bytes_total | Logical JSON DATA+ACK+state, including 28 IPv4/UDP header bytes per datagram |
+| data_bytes / ack_bytes / state_bytes | Components of that total, including retries |
+| budget_spent | Budget reserved for DATA and a possible ACK |
+| retransmissions | Observation transmissions after the first attempt; a pair can count twice |
+| useful_timely_updates | Previously unknown obstacle updates on the current route before task completion |
+| decision_ms_mean / p95 | Wall-clock feature extraction, inference, selection, and sending time |
+| remote.gateway_wire | Actual signed UDP bytes sent/received by the gateway, including control traffic |
+| remote.controller_wire | Controller counters at the last decision, before sending that response |
+| remote.rpc_ms | Control request/reply time, including network, fragmentation, computation, and control retries |
+| remote.data_ack_rtt_ms | Actual DATA-send-to-ACK-receive time, including tick processing and injected delay |
 
-Yerel bütçe mantıksal DATA+ACK boyutunu kullanır. Uzak bütçe imzalı gerçek DATA/ACK çerçeve
-boyutunu kullanır. Durum/kontrol trafiği iki modda da toplam maliyette ölçülür, karar bütçesinin
-dışındadır. Bu nedenle iki modun aynı B değeri aynı yararlı yük kapasitesi anlamına gelmez.
-Wi-Fi MAC/PHY başlıkları, donanım tekrarları, bağlantı kurma ve OS dışındaki trafik bu sayaçlarda
-yoktur. Tam kablosuz ortam maliyeti için ayrı paket yakalama/arayüz istatistiği gerekir.
+The local budget uses logical DATA/ACK size. The remote budget uses actual signed DATA/ACK
+frame size. Both modes measure state/control traffic outside the scheduling budget. Equal
+numeric `B` values therefore do not imply equal useful-payload capacity in the two modes.
+Counters exclude Wi-Fi MAC/PHY overhead, hardware retries, connection establishment, and
+unrelated OS traffic. Complete wireless-medium accounting requires separate capture or
+interface statistics.
 
-## 9. Tek bilgisayarda çalıştırma
+## 9. Running on one computer
 
-Proje dizininde Python 3.11+ ile `python -m pip install -r requirements.txt` çalıştırın.
-`python run.py` veya Start.cmd arayüzü açar. Adres http://127.0.0.1:8765'tir.
-Robot kartı veya R1/R2/R3 sekmesi ayrı bilgi haritasını gösterir. Dünya görünümü gerçek ortamı
-gösterir; robotların bilmediği engellerin içinden geçen planlı rota iyimser A* sonucudur.
-Ayar değişince Uygula & sıfırla seçilmelidir. Oturumu indir güncel snapshot'ı kaydeder.
+In the project directory, use Python 3.11+ to install dependencies:
+`python -m pip install -r requirements.txt`. Generate the model with
+`python -m puzzlelink.train` if it is absent. Launch `python run.py` or `Start.cmd`.
+The dashboard is at http://127.0.0.1:8765.
 
-Testler: `python scripts/run_tests.py` (Python ve Node.js gerekir).
-HTTP entegrasyonu: `python scripts/smoke_http.py`.
-Yeniden eğitim: `python -m puzzlelink.train`.
-Ana deney: `python -m puzzlelink.experiments --repeats 10`.
-ML kontrol deneyi: `python scripts/run_ablation.py`.
-Raporu üretme: `python scripts/build_report.py`.
+Robot cards and R1/R2/R3 views show individual knowledge. The world view shows ground truth.
+An optimistic planned route can cross an obstacle that the robot has not discovered yet.
+Apply and reset after changing settings. Session export saves the current snapshot.
 
-## 10. İki bilgisayar için fiziksel hazırlık
+- Tests: `python scripts/audit_pairs.py`, then `python scripts/run_tests.py` (Python and Node.js).
+- HTTP integration: `python scripts/smoke_http.py`.
+- Retraining: `python -m puzzlelink.train`.
+- Main sweep: `python -m puzzlelink.experiments --repeats 10`.
+- ML control: `python scripts/run_ablation.py`.
+- Legacy engineering-report generation: `python scripts/build_report.py`, after generating
+  its required data. This generated artifact is not a course-compliant student-authored report.
 
-İki bilgisayara aynı proje klasörünü ve aynı model dosyalarını kopyalayın. İkisinde de aynı
-Python ve bağımlılık sürümlerini kullanın. Eğitilmiş pickle dosyası yalnız bu projenin
-ürettiği güvenilir dosya olmalıdır. Yeni deneyi yeniden eğitmek zorunda değilsiniz.
+## 10. Physical preparation for two computers
 
-Bu oturumda kullanılan sürümler requirements-lock.txt dosyasındadır. Python 3.11 ile
-`python -m pip install -r requirements-lock.txt` kullanarak iki ortamı eşitleyebilirsiniz.
-Node.js yalnız arayüz unit testleri için gerekir; iki bilgisayar demosunun çalışma bağımlılığı değildir.
+Copy the same source revision and generated model files to both laptops. Use matching
+Python/dependency versions. Only load trusted model pickle files generated by this project.
+Existing trained artifacts can be reused; retraining is not required for each network run.
 
-İki bilgisayarı aynı telefon hotspot'una veya aynı yerel Wi-Fi ağına bağlayın.
-Laptop 1 robot/gateway ve arayüzdür. Laptop 2 model ve mesaj planlayıcısıdır.
-Laptop 2'de `ipconfig` çıktısındaki Wi-Fi IPv4 adresini not edin. Aşağıdaki 192.168.43.20
-yalnız örnektir; kendi Laptop 2 adresiniz kullanılmalıdır. İnternet erişimi gerekmez.
+Reference versions are in `requirements-lock.txt`. With Python 3.11, use
+`python -m pip install -r requirements-lock.txt` on both machines. Node.js is needed only
+for frontend unit tests, not to run the two-computer demonstration.
 
-Bir ortak anahtar dosyası oluşturun: `python scripts/create_session_key.py --output session.key`.
-Bu dosyayı güvendiğiniz yerel bir yolla iki bilgisayara aynı içerikle kopyalayın.
-Anahtar en az 16 karakterdir. HMAC, çerçeve doğruluğu/kimliğini denetler, şifreleme sağlamaz.
-Anahtarı Git'e veya rapora koymayın; .key dosyaları gitignore içindedir.
+Connect both computers to the same phone hotspot or LAN. Laptop 1 runs the robot gateway
+and dashboard. Laptop 2 runs the model and scheduler. On Laptop 2, record the Wi-Fi IPv4
+address shown by `ipconfig`. The example `192.168.43.20` below must be replaced with the
+actual Laptop 2 address. Internet access is not needed.
 
-Laptop 2'de yalnız yerel deney ağından gelen UDP 9900 trafiğine izin verilmesi gerekir.
-Windows Güvenlik Duvarı'nı tümden kapatmayın. Gerekirse yönetici olarak, yalnız Laptop 1'in
-IP'sine ve özel ağ profiline bağlı dar bir inbound UDP 9900 kuralı oluşturun. Örnek:
-`New-NetFirewallRule -DisplayName PuzzleLink-R-UDP -Direction Inbound -Protocol UDP -LocalPort 9900 -RemoteAddress 192.168.43.10 -Profile Private -Action Allow`.
-Bu komut kullanıcı tarafından gerçek IP/adaptör profili kontrol edilerek çalıştırılmalıdır;
-geliştirme sırasında güvenlik duvarı ayarı değiştirilmedi. Deney sonunda sadece oluşturduğunuz
-kuralı `Remove-NetFirewallRule -DisplayName PuzzleLink-R-UDP` ile kaldırabilirsiniz.
+Generate a shared key with `python scripts/create_session_key.py --output session.key`.
+Transfer the same file to both devices using a trusted local method. Keys must have at
+least 16 characters. HMAC authenticates frames but does not encrypt them. Do not include
+the key in Git or the report; `.key` files are ignored.
 
-Komut parametreleri için Microsoft'un birincil belgesi:
-https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule
+Laptop 2 must accept UDP 9900 from the experiment peer. Do not disable the entire firewall.
+If needed, create a narrowly scoped inbound rule for Laptop 1's address on the intended
+private-network profile. Run the following only after checking the actual addresses/profile:
 
-Telefon hotspot'unda istemci izolasyonu varsa bilgisayarlar birbirine erişemeyebilir.
-Bu durumda istemciler arası erişimi destekleyen başka bir hotspot/yerel erişim noktası kullanın.
-Port yönlendirme veya internetten sunucu açma bu deney için gerekmez.
+```powershell
+New-NetFirewallRule -DisplayName PuzzleLink-R-UDP -Direction Inbound -Protocol UDP -LocalPort 9900 -RemoteAddress 192.168.43.10 -Profile Private -Action Allow
+```
 
-## 11. İki bilgisayarı başlatma: tam komutlar
+No firewall settings were changed during development. After the experiment, remove only
+the rule you created with `Remove-NetFirewallRule -DisplayName PuzzleLink-R-UDP`.
+See [Microsoft's command reference](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule).
 
-Önce Laptop 2, proje dizininde:
+Hotspot client isolation can prevent communication even when both laptops are connected.
+If so, use a hotspot/access point that permits client-to-client traffic. Neither port
+forwarding nor public Internet exposure is required.
 
-`python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key`
+## 11. Starting two computers: complete commands
 
-Konsolda UDP scheduler ready mesajı görünmelidir. Daha dar bağlama için --host olarak
-Laptop 2'nin Wi-Fi IPv4 adresi verilebilir. Bu süreç pencere/arayüz açmaz, terminalde çalışır.
+First, on Laptop 2 in the project directory:
 
-Sonra Laptop 1, proje dizininde:
+```bash
+python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key
+```
 
-`python -m puzzlelink.server --remote-host 192.168.43.20 --remote-port 9900 --key-file session.key --open`
+The console should report `UDP scheduler ready`. For narrower binding, use Laptop 2's
+Wi-Fi IPv4 address as `--host`. This process runs in the terminal without opening a dashboard.
 
-Laptop 1'in tarayıcısı yine kendi http://127.0.0.1:8765 adresini kullanır. Arayüzde
-“uzak UDP planlayıcı” yazmalıdır. Başlat seçildiğinde görev kararını Laptop 2 hesaplar.
-Laptop 2'ye gerçek dünya duvarları veya robotların özel gerçek haritası gönderilmez.
-Laptop 1'deki arayüz sunucusunu diğer cihazlara açmaya gerek yoktur.
+Then, on Laptop 1:
 
-Önce Kanal=Benzetim kapalı seçip Uygula & sıfırla yapın. Böylece yazılımsal kayıp/gecikme
-yoktur ve gördüğünüz ağ davranışı fiziksel bağlantı ile uygulamanın işleme davranışıdır.
-Sonra aynı seed ve görevlerle benzetim açık koşulunu ayrı kaydedin. Sadece kayıp=0 ve gecikme=0
-seçmek, mesafe/engel katkısını kapatmaz; fiziksel temel deney için özel kapalı seçeneğini kullanın.
+```bash
+python -m puzzlelink.server --remote-host 192.168.43.20 --remote-port 9900 --key-file session.key --open
+```
 
-## 12. Tek bilgisayarda iki süreci önceden sınama
+Laptop 1 still opens its own http://127.0.0.1:8765 dashboard. Check the remote-controller
+connection indicator. Starting playback causes Laptop 2 to compute scheduling decisions.
+Hidden world obstacles are not sent to Laptop 2. The Laptop 1 HTTP server need not be
+exposed to other devices.
 
-İki terminal açın. Birincide `python -m puzzlelink.remote --host 127.0.0.1 --key-file session.key`,
-ikincide `python -m puzzlelink.server --remote-host 127.0.0.1 --key-file session.key --port 8766 --open`.
-Bu test aynı uzak kod yolunu iki bağımsız süreç ve UDP uç noktasıyla sınar. Fiziksel hotspot
-deneyi sayılmaz. Otomatik uzak HTTP kontrolü `python scripts/smoke_http.py --remote` ile yapılır.
+First disable channel emulation and apply/reset. This removes software loss/delay so the
+baseline reflects the physical connection and application processing. Save a separate
+emulator-enabled run with the same seed/tasks. Setting only base loss and delay to zero
+does not remove distance/obstacle contributions; use the explicit disabled setting.
 
-## 13. Ölçümlü iki bilgisayar deneyi
+## 12. Testing two processes on one computer
 
-Laptop 2 planlayıcı açıkken Laptop 1'de:
+Open two terminals. In the first:
 
-`python scripts/run_remote_experiment.py --host 192.168.43.20 --key-file session.key --repeats 3 --budget 1000 --tick-seconds 0.1 --network-label phone-hotspot --output results/hotspot-baseline`
+```bash
+python -m puzzlelink.remote --host 127.0.0.1 --key-file session.key
+```
 
-Bu komut yapay bozulmayı varsayılan olarak kapalı tutar, üç seed'in her birinde dört yöntemi
-aynı labirent/rastgele görev ayarıyla çalıştırır. Her koşul ayrı JSON, bütün koşullar summary.json
-olarak kaydedilir. Ağ etiketi kullanıcı beyanıdır; program bağlantının Wi-Fi olduğunu tespit etmez.
+In the second:
 
-Kontrollü bozulma eklemek için ayrı dizinde:
+```bash
+python -m puzzlelink.server --remote-host 127.0.0.1 --key-file session.key --port 8766 --open
+```
 
-`python scripts/run_remote_experiment.py --host 192.168.43.20 --key-file session.key --repeats 3 --budget 1000 --tick-seconds 0.1 --emulate --loss 0.35 --delay 3 --network-label phone-hotspot-plus-emulator --output results/hotspot-impaired`
+This exercises the same remote code path with independent processes and UDP endpoints.
+It is not a physical hotspot experiment. Run the automated remote HTTP check with
+`python scripts/smoke_http.py --remote`.
 
-Ölçümde iki laptop konumu, hotspot modeli, Wi-Fi bandı, mesafe, aradaki engeller, tarih,
-işletim sistemi, güç modu ve arka plan trafiği not edilmelidir. Yöntem sırasının etkisini
-azaltmak için deneyleri farklı sıralarla ve farklı zaman bloklarında tekrar etmek gerekir.
-Sunulan CLI sabit yöntem sırası kullanır; fiziksel ortamda bundan doğan sıra etkisini ayrıca kontrol edin.
+## 13. Measured two-computer experiments
 
-Tam paket hesabı gerekiyorsa iki cihazda Wireshark ile `udp.port == 9900` filtresi kullanın.
-Gönderilen ve alınan aynı paketi iki kez toplamayın. Yakalama türünün Wi-Fi MAC/PHY tekrarlarını
-göstermeyebileceğini rapora yazın. Saat senkronizasyonu olmadan tek yönlü gecikme hesaplamayın.
-Tek bilgisayarın monotonik saatiyle ölçülen DATA/ACK RTT daha uygun bir başlangıçtır.
+With the Laptop 2 scheduler running, execute on Laptop 1:
 
-Ana rapora fiziksel ölçüm sonucu eklemek için results/hotspot-* dizinlerini saklayın ve
-ölçüm ortamı notlarıyla değerlendirin. Yerel 1.920 çalıştırma otomatik olarak fiziksel ölçüm
-yerine geçmez. Bu geliştirme oturumunda ikinci fiziksel bilgisayar/hotspot erişimi olmadığından
-o deneyin gerçekleştiği iddia edilmez.
+```bash
+python scripts/run_remote_experiment.py --host 192.168.43.20 --key-file session.key --repeats 3 --budget 1000 --tick-seconds 0.1 --network-label phone-hotspot --output results/hotspot-baseline
+```
 
-## 14. Sorun giderme
+Emulation is disabled by default. The command runs all four methods for each of three
+seeds with the same maze/random-task settings. Each condition gets a JSON file, and
+`summary.json` collects run summaries. The network label is supplied by the user; the
+program does not detect whether the actual medium is Wi-Fi.
 
-| Belirti | Kontrol |
+Record controlled impairments separately:
+
+```bash
+python scripts/run_remote_experiment.py --host 192.168.43.20 --key-file session.key --repeats 3 --budget 1000 --tick-seconds 0.1 --emulate --loss 0.35 --delay 3 --network-label phone-hotspot-plus-emulator --output results/hotspot-impaired
+```
+
+Record laptop positions, hotspot model, Wi-Fi band, separation, intervening obstacles,
+date, OS, power mode, and background traffic. Repeat time blocks with different method
+orders to reduce order effects. The supplied CLI uses a fixed order, so physical
+experiments must explicitly consider that limitation.
+
+For packet accounting, capture traffic on both devices with a filter such as
+`udp.port == 9900`. Do not count the same sent/received packet twice. Document whether the
+capture exposes Wi-Fi MAC/PHY retries. Do not calculate one-way delay without clock
+synchronization. DATA/ACK RTT measured with one machine's monotonic clock is a more
+appropriate starting point.
+
+Preserve `results/hotspot-*` directories and measurement notes before analyzing physical
+results. The 1,920 local runs do not replace physical validation. No second physical laptop
+or hotspot measurement was available during this development session, so such validation
+is not claimed.
+
+## 14. Troubleshooting
+
+| Symptom | Check |
 | --- | --- |
-| Scheduler did not respond | Laptop 2 süreci açık mı, IPv4/UDP 9900 doğru mu, anahtar aynı mı? |
-| Aynı hotspot, yine erişim yok | İstemci izolasyonu veya yanlış ağ adaptörü olabilir |
-| Arayüz yerel UDP yazıyor | Laptop 1 --remote-host ile başlatılmamış olabilir |
-| 8765 portu dolu | Önceki sunucuyu Ctrl+C ile kapatın veya --port 8766 kullanın |
-| Robot yolu duvarın içinden geçiyor | Robot o duvarı henüz bilmiyor olabilir; R1/R2/R3 bilgisine bakın |
-| Hiç DATA yok | Fayda sıfır olabilir veya bütçe bir imzalı DATA+ACK çiftine yetmiyor olabilir |
-| ACK var ama tekrar çok | Gerçek ACK kaybı, kısa timeout, tick işleme gecikmesi veya benzetim olabilir |
-| Model açılamıyor | Aynı bağımlılık sürümleri ve model şeması; gerekirse eğitimi yeniden çalıştırın |
-| Deney uzun sürüyor | Ana deney 1.920 koşul içerir; --repeats 1 yalnız 192 koşulluk hızlı kontroldür |
+| Scheduler did not respond | Is Laptop 2 running, are IPv4/UDP 9900 correct, and do both key files match? |
+| Same hotspot but no connectivity | Check client isolation and the selected network adapter |
+| Dashboard reports local UDP | Start Laptop 1 with --remote-host |
+| Port 8765 is occupied | Stop the previous server with Ctrl+C or use --port 8766 |
+| Planned path crosses a wall | The robot may not know it yet; inspect the individual knowledge view |
+| No DATA packets | Utility may be zero, or the budget may not fit a signed DATA/ACK exchange |
+| ACKs exist but retries are frequent | Check ACK loss, timeout, tick-processing delay, and emulation |
+| Model does not load | Match dependency versions/schema or regenerate the model |
+| Experiments take a long time | The full sweep contains 1,920 runs; --repeats 1 is a 192-run check |
 
-## 15. Neler doğrulandı, neler insan/ortam gerektiriyor?
+## 15. Verification and outstanding external work
 
-Python unit/integration testleri, JavaScript DOM/canvas testleri, yerel ve iki süreçli HTTP
-akışı, UDP DATA/ACK, kontrol tekrarı/idempotency, model split ve metrik tekrar hesabı otomatik
-doğrulanır. Native tarayıcı görsel kontrol aracı bu Windows tarayıcısında URL güvenliğini
-desteklemediği için görsel QA tamamlandı denmez. Arayüzde üç robotun çizim çağrıları ve
-etkileşimler DOM/canvas testleriyle denetlenir; bu test piksel seviyesinde görsel inceleme değildir.
+Automated checks cover Python unit/integration tests, JavaScript DOM/canvas tests, local
+and two-process HTTP flows, UDP DATA/ACK, control-request idempotency, model splits, and
+metric recomputation. The native browser tool did not support URL policy enforcement for
+the available Windows browser, so visual browser QA is not claimed. DOM/canvas tests
+verify three-agent drawing calls and interactions, not pixel-level appearance.
 
-Fiziksel iki cihaz/hotspot testi, öğretim üyesi konu onayı, ekip katkı doğrulaması, sınıf
-sunumu ve final raporunun teslimi gerçek ortam/insan eylemi gerektirir. Yazılım prototipinin
-hazırlanması bu eylemlerin tamamlandığı anlamına gelmez.
+Physical two-device/hotspot measurements, instructor approval, team contribution
+verification, the class presentation, and final submission require external evidence or
+human action. Preparing the prototype does not complete those activities.
+
+## 16. Report format and authorship policy
+
+The later CSE 476/575 instruction requires IEEE format, at least three pages, and no
+maximum page count. It permits AI for grammar assistance but not for generating report
+content. An AI-generated review draft is therefore not a submission-ready report under
+that rule. The submitted discussion and interpretation must be written by the students.
+
+Local IEEE-style review drafts are kept under `output/ieee/`, outside Git. They identify
+their AI-generated status explicitly. The formatting utility is
+`scripts/build_ieee_review.py`; its default manuscript is a local review-draft file rather
+than a committed student report. It uses recorded measurements without claiming that
+physical two-computer validation has taken place.
