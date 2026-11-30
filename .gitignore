@@ -1,0 +1,15 @@
+__pycache__/
+.venv/
+tmp/
+*.log
+*.key
+*.pdf
+*.docx
+*.zip
+/PuzzleLink-R-Original-Figure.png
+/models/
+/results/
+/output/
+*.tmp
+.env
+.env.*
