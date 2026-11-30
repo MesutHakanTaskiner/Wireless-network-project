@@ -32,6 +32,9 @@ The dashboard currently uses Turkish labels. Source code and this README use Eng
 
 ## How it works
 
+See the [architecture and workflow diagrams](docs/WORKFLOWS.md) for the episode loop,
+scheduling decisions, DATA/ACK handling, two-computer architecture, and training pipeline.
+
 1. **Sense:** each robot observes nearby cells and updates only its own map.
 2. **Report:** robot state and newly discovered obstacles reach the controller.
 3. **Queue:** the controller maintains observations for each intended recipient.
@@ -107,7 +110,7 @@ python -m puzzlelink.train
 python run.py
 ```
 
-Open **http://127.0.0.1:8765**. `Baslat.cmd` is a Windows launcher after the model has been
+Open **http://127.0.0.1:8765**. `Start.cmd` is a Windows launcher after the model has been
 generated. To use another port:
 
 ```bash
@@ -238,6 +241,7 @@ docs/                   Detailed course requirements and operating notes (Turkis
 requirements.txt        Supported dependency ranges
 requirements-lock.txt   Reference environment versions
 run.py                  Local application launcher
+Start.cmd               Windows launcher with virtual-environment detection
 ```
 
 Generated directories: `models/`, `results/`, `output/`, and `tmp/`. Keep these local or
