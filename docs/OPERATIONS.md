@@ -364,3 +364,30 @@ python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key --
 
 The initial readiness message remains visible in quiet mode. This change only
 adds observation; it does not change the wire protocol or scheduling policy.
+
+## 18. Dashboard language and channel controls
+
+The header language selector switches between Turkish and English and remembers the
+choice in browser local storage. It changes labels, options, telemetry, queue status,
+events, guide text, experiment interpretation and accessibility labels. It does not
+reset the simulation or apply unsaved settings. Exported JSON keeps stable field names.
+
+The collapsed quick guide explains the model, UDP flow, loss generation and units.
+The channel banner reports the applied emulation setting and cumulative emulated DATA
+and ACK drops. When the selected channel mode is off, loss and delay controls are
+disabled. Changes still require Apply & reset before they affect the run.
+
+In two-computer mode, state/control RPC messages are compressed and authenticated,
+fragmented if necessary and retried with cached responses. Selected obstacle updates
+travel as independent DATA datagrams. The gateway delivers them to simulated robot
+maps and sends ACK datagrams. The scheduler, rather than UDP itself, handles DATA
+retries. An arrow such as R1 → R3 means discoverer → intended recipient, not proof of
+delivery. ACK is confirmation; SEND alone is not.
+
+The gateway can discard DATA after network arrival or suppress an outgoing ACK using
+a deterministic SHA-256-derived value based on seed, direction and message identity.
+The configured loss is a base probability with additional modeled distance/obstacle
+effects. Delay uses ticks and optional 0/1-tick jitter. These are application-level
+impairments, separate from loss on the physical network. Emulated drop counters do
+not measure physical Wi-Fi loss. Logical traffic totals also differ from remote wire
+traffic because framing and RPC control overhead are accounted for separately.

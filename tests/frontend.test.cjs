@@ -82,3 +82,38 @@ test('a completed episode disables the play button',async()=>{
   app.context.done=done;vm.runInContext('update(done)',app.context);
   assert.equal(app.element('play').disabled,true);assert.match(app.element('runStatus').textContent,/tamam/);
 });
+
+test('emulation controls are disabled when the channel is off',async()=>{
+  const app=await setup();app.element('impairments').value='false';
+  vm.runInContext('channelControls()',app.context);
+  assert.equal(app.element('loss').disabled,true);assert.equal(app.element('delay').disabled,true);
+  app.element('impairments').value='true';vm.runInContext('channelControls()',app.context);
+  assert.equal(app.element('loss').disabled,false);assert.equal(app.element('delay').disabled,false);
+});
+
+test('English copy covers static Turkish content and preserves protocol labels',()=>{
+  const context=vm.createContext({});vm.runInContext(fs.readFileSync('web/i18n.js','utf8'),context);
+  const html=fs.readFileSync('web/index.html','utf8');
+  for(const [,value] of html.matchAll(/>([^<>]+)</g)){
+    const text=value.trim();if(!text||['Türkçe','GTÜ'].includes(text))continue;
+    context.text=text;const en=vm.runInContext('translateText(text,"en")',context);
+    assert.doesNotMatch(en,/[çğıöşüÇĞİÖŞÜ]/,text);
+  }
+  context.text='R1 → R3 · Engel (4,5) · ACK bekliyor';
+  assert.equal(vm.runInContext('translateText(text,"en")',context),'R1 → R3 · Obstacle (4,5) · Awaiting ACK');
+});
+
+test('language switches restore original text and accessibility attributes',()=>{
+  const text={nodeValue:'Başlat',parentElement:{tagName:'BUTTON'}};
+  const attributes={'aria-label':'Oynatma hızı'};
+  const element={hasAttribute:k=>k in attributes,getAttribute:k=>attributes[k],setAttribute:(k,v)=>attributes[k]=v};
+  const root={querySelectorAll:()=>[element]};
+  const context=vm.createContext({NodeFilter:{SHOW_TEXT:4},document:{body:root,documentElement:{},
+    createTreeWalker:()=>{let i=0;return{nextNode:()=>i++===0?text:null};}}});
+  vm.runInContext(fs.readFileSync('web/i18n.js','utf8'),context);
+  vm.runInContext('chooseLanguage("en")',context);
+  assert.equal(text.nodeValue,'Start');assert.equal(attributes['aria-label'],'Playback speed');
+  vm.runInContext('applyLanguage();chooseLanguage("tr")',context);
+  assert.equal(text.nodeValue,'Başlat');assert.equal(attributes['aria-label'],'Oynatma hızı');
+  text.nodeValue='Duraklat';vm.runInContext('chooseLanguage("en")',context);assert.equal(text.nodeValue,'Pause');
+});

@@ -129,6 +129,7 @@ def serve(port=8765, open_browser=False,remote=None):
                 return self.respond(app.state(),download='puzzlelink-session.json')
             files = {'/':('web/index.html','text/html; charset=utf-8'),
                      '/app.js':('web/app.js','application/javascript; charset=utf-8'),
+                     '/i18n.js':('web/i18n.js','application/javascript; charset=utf-8'),
                      '/style.css':('web/style.css','text/css; charset=utf-8'),
                      '/runs.csv':('results/runs.csv','text/csv; charset=utf-8'),
                      '/report.pdf':('output/pdf/PuzzleLink-R-Final-Report.pdf','application/pdf')}
