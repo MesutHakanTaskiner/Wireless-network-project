@@ -31,7 +31,7 @@ MAX_MESSAGE=256*1024
 class ConsoleTrace:
     """Readable application events; never prints keys or raw authenticated frames."""
     def __call__(self, session, event, detail):
-        print(f'[{time.strftime("%H:%M:%S")}] [{session[:8]}] {event:<8} {detail}', flush=True)
+        print(f'[{time.strftime("%H:%M:%S")}] {event:<8} {detail}', flush=True)
 
 
 class TracedModel:
@@ -176,9 +176,15 @@ class RemoteController(Simulation):
     def event(self,kind,text,**extra):
         super().event(kind,text,**extra)
         if kind=='send':
-            self.emit('SEND',f'DATA -> R{extra["robot"]+1}; cells={extra["cells"]}; '
-                      f'priority score={extra["score"]:.6f}; remaining budget={self.tokens:.0f} B '
-                      '(sent; delivery awaits ACK)')
+            rid=extra['robot']
+            origins=[]
+            for cell in extra['cells']:
+                message=self.messages.get((rid,tuple(cell)))
+                source=f'R{message["source"]+1}' if message else 'unknown robot'
+                origins.append(f'{source} discovered obstacle at {tuple(cell)}')
+            self.emit('SEND',f'TO R{rid+1}: '+ '; '.join(origins)+ '. '
+                      f'Planner selected {len(origins)} update(s); priority score={extra["score"]:.6f}; '
+                      f'remaining budget={self.tokens:.0f} B. Delivery NOT yet confirmed.')
 
     def channel(self,recipient):
         # Virtual impairments are applied only by the robot gateway.
@@ -241,7 +247,7 @@ class SchedulerServer:
                     if self.trace:
                         timing=f'{wire.rtt_ms[-1]:.2f} ms' if sent is not None else 'unmatched ACK'
                         self.trace(session,'ACK',f'R{packet["robot"]+1} confirmed message IDs={packet["ids"]}; '
-                                   f'DATA/ACK RTT={timing}')
+                                   f'DATA/ACK RTT={timing}. The robot received the update; this is a delivery confirmation.')
                     wire.events.append(packet)
             return
         if frame['kind']!='rpc':return
@@ -267,7 +273,11 @@ class SchedulerServer:
                     if self.trace:
                         self.trace(session,'CONNECT',f'gateway={address[0]}:{address[1]}; method={config.method}; '
                                    f'seed={config.seed}; budget={config.budget} B/tick; emulation={config.impairments}')
-                        self.trace(session,'MODEL',f'Loaded utility model; metadata={self.model.metadata}')
+                        metadata=self.model.metadata
+                        self.trace(session,'MODEL',f'Loaded {metadata.get("model_kind","utility")} model '
+                                   f'(scikit-learn {metadata.get("sklearn","unknown")}). '
+                                   'Predicts navigation steps saved by sending obstacle information. '
+                                   'The scheduler chooses updates; A* plans robot movement.')
                     reply=core.status()
                 elif payload.get('op')=='step' and item:
                     reply=item['controller'].advance(payload['tick'],payload['states'])

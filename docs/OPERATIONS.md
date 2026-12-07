@@ -332,7 +332,7 @@ python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key
 ```
 
 The terminal now traces each session in English. Each line includes a local clock
- time, a short session ID, and an event label. Robot labels R1/R2/R3 correspond to
+time and an event label. Robot labels R1/R2/R3 correspond to
 internal robot IDs 0/1/2. No shared key or raw authenticated frame is printed.
 
 | Event | Meaning |

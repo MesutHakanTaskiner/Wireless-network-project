@@ -92,7 +92,7 @@ class RemoteIntegrationTests(unittest.TestCase):
         kinds={event for _,event,_ in events}
         self.assertTrue({'CONNECT','MODEL','RECEIVE','SEND','ACK','RESULT'}<=kinds)
         self.assertTrue(any('predicted task gain' in detail for _,_,detail in events))
-        self.assertTrue(any('cells=' in detail and 'priority score=' in detail
+        self.assertTrue(any('TO R' in detail and 'discovered obstacle at' in detail and 'priority score=' in detail
                             for _,event,detail in events if event=='SEND'))
         self.assertTrue(any('position=' in detail and 'fresh cells=' in detail
                             for _,event,detail in events if event=='RECEIVE'))
