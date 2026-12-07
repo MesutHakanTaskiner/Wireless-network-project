@@ -28,6 +28,25 @@ MAX_PARTS=256
 MAX_MESSAGE=256*1024
 
 
+class ConsoleTrace:
+    """Readable application events; never prints keys or raw authenticated frames."""
+    def __call__(self, session, event, detail):
+        print(f'[{time.strftime("%H:%M:%S")}] [{session[:8]}] {event:<8} {detail}', flush=True)
+
+
+class TracedModel:
+    def __init__(self, model, emit):
+        self.model=model;self.emit=emit;self.metadata=model.metadata
+
+    def predict(self, rows):
+        values=self.model.predict(rows)
+        if len(values):
+            self.emit('MODEL', f'candidates={len(values)}; positive utility={sum(v>0 for v in values)}; '
+                      f'predicted task gain min={min(values):.4f}, max={max(values):.4f} '
+                      '(estimated rollout steps saved, not a probability)')
+        return values
+
+
 def seal(frame,key):
     raw=encode(frame)
     signed={**frame,'mac':hmac.new(key.encode(),raw,hashlib.sha256).hexdigest()}
@@ -141,13 +160,25 @@ class ServerWire:
 
 class RemoteController(Simulation):
     """Reuse the tested scheduling policy without creating a world or robot maps."""
-    def __init__(self,config,model,wire):
+    def __init__(self,config,model,wire,trace=None):
+        self.trace=trace
+        if trace:model=TracedModel(model,self.emit)
         self.config=config;self.model=model;self.net=wire;self.tick=0
         self.robots=[SimpleNamespace(id=i) for i in range(3)]
         self.messages={};self.reports={};self.next_id=0;self.tokens=float(config.budget)
         self.log=[];self.decisions=[];self.last_action='Hazır'
         self.ack_history={i:[] for i in range(3)};self.ack_pending={};self.last_ack={i:0 for i in range(3)}
         self.metrics={name:0 for name in ('retransmissions','pair_actions','expired','budget_spent','deferred')}
+
+    def emit(self,event,detail):
+        if self.trace:self.trace(self.net.session,event,f'tick={self.tick} | {detail}')
+
+    def event(self,kind,text,**extra):
+        super().event(kind,text,**extra)
+        if kind=='send':
+            self.emit('SEND',f'DATA -> R{extra["robot"]+1}; cells={extra["cells"]}; '
+                      f'priority score={extra["score"]:.6f}; remaining budget={self.tokens:.0f} B '
+                      '(sent; delivery awaits ACK)')
 
     def channel(self,recipient):
         # Virtual impairments are applied only by the robot gateway.
@@ -157,9 +188,22 @@ class RemoteController(Simulation):
         if type(tick) is not int or tick!=self.tick+1:raise ValueError('Out-of-order simulation tick')
         validate_states(states)
         self.tick=tick
+        for state in states:
+            self.emit('RECEIVE',f'R{state["robot"]+1} position={state["pos"]}, goal={state["goal"]}, '
+                      f'known cells={len(state["known"])}, route cells={len(state["route"])}, '
+                      f'fresh cells={state["fresh"]}')
         self.tokens=min(self.tokens+self.config.budget,self.config.budget*2)
         self.net.events.extend(states)
-        self._receive();self._age_feedback();self.schedule()
+        self._receive();self._age_feedback()
+        eligible=len(self.eligible());before=self.net.counts['data_packets']
+        self.schedule()
+        sent=self.net.counts['data_packets']-before
+        pending=sum(not m['acked'] and not m['expired'] for m in self.messages.values())
+        reason='' if sent else ('; waiting: no eligible updates (empty queue or retry timer)' if not eligible
+                                else '; deferred: utility below threshold or insufficient budget')
+        self.emit('RESULT',f'method={self.config.method}; queued={pending}; eligible={eligible}; '
+                  f'DATA packets sent={sent}; budget left={self.tokens:.0f} B; '
+                  f'decision={self.decisions[-1]:.3f} ms{reason}')
         return self.status()
 
     def status(self):
@@ -171,7 +215,8 @@ class RemoteController(Simulation):
 
 
 class SchedulerServer:
-    def __init__(self,host,port,key,model=None):
+    def __init__(self,host,port,key,model=None,trace=None):
+        self.trace=trace
         self.socket=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
         self.socket.bind((host,port));self.socket.settimeout(.1)
         self.endpoint=Endpoint(self.socket,key)
@@ -193,6 +238,10 @@ class SchedulerServer:
                     wire=item['controller'].net
                     sent=wire.sent_at.pop(packet.get('key'),None)
                     if sent is not None:wire.rtt_ms.append((time.perf_counter()-sent)*1000)
+                    if self.trace:
+                        timing=f'{wire.rtt_ms[-1]:.2f} ms' if sent is not None else 'unmatched ACK'
+                        self.trace(session,'ACK',f'R{packet["robot"]+1} confirmed message IDs={packet["ids"]}; '
+                                   f'DATA/ACK RTT={timing}')
                     wire.events.append(packet)
             return
         if frame['kind']!='rpc':return
@@ -202,6 +251,7 @@ class SchedulerServer:
         item=self.sessions.get(session)
         if item and item['address']!=address:raise ValueError('Session peer mismatch')
         if item and request in item['cache']:
+            if self.trace:self.trace(session,'REPLAY','Duplicate request: cached reply; decision not repeated')
             reply=item['cache'][request]
         else:
             try:
@@ -210,14 +260,21 @@ class SchedulerServer:
                         raise ValueError('Server session limit reached; restart unused server sessions')
                     config=Config.parse(payload['config'])
                     validate_states(payload['states'])
-                    core=RemoteController(config,self.model,ServerWire(self.endpoint,address,session))
+                    core=RemoteController(config,self.model,ServerWire(self.endpoint,address,session),self.trace)
                     core.net.events.extend(payload['states']);core._receive()
                     item={'controller':core,'address':address,'cache':OrderedDict()}
                     self.sessions[session]=item
+                    if self.trace:
+                        self.trace(session,'CONNECT',f'gateway={address[0]}:{address[1]}; method={config.method}; '
+                                   f'seed={config.seed}; budget={config.budget} B/tick; emulation={config.impairments}')
+                        self.trace(session,'MODEL',f'Loaded utility model; metadata={self.model.metadata}')
                     reply=core.status()
                 elif payload.get('op')=='step' and item:
                     reply=item['controller'].advance(payload['tick'],payload['states'])
                 elif payload.get('op')=='close' and item:
+                    if self.trace:self.trace(session,'CLOSE',f'Final tick={item["controller"].tick}; '
+                                             f'DATA packets={item["controller"].net.counts["data_packets"]}; '
+                                             f'metrics={item["controller"].metrics}')
                     del self.sessions[session]
                     return
                 elif payload.get('op')=='ping':
@@ -225,6 +282,7 @@ class SchedulerServer:
                 else:raise ValueError('Unknown session or operation')
             except (ValueError,KeyError,TypeError) as exc:
                 reply={'error':str(exc)}
+                if self.trace:self.trace(session,'ERROR',str(exc))
             if item:
                 reply=copy.deepcopy(reply)
                 item['cache'][request]=reply
@@ -236,8 +294,9 @@ class SchedulerServer:
             try:
                 frame,address=self.endpoint.receive();self.handle(frame,address)
             except socket.timeout:continue
-            except (ValueError,KeyError,TypeError,zlib.error,UnicodeError):
+            except (ValueError,KeyError,TypeError,zlib.error,UnicodeError) as exc:
                 self.endpoint.counts['rejected']+=1
+                if self.trace:self.trace('network','REJECT',str(exc))
             except OSError:
                 # Windows may report ICMP port-unreachable after a client exits.
                 if self.running:continue
@@ -412,9 +471,14 @@ def main():
     parser.add_argument('--host',default='127.0.0.1')
     parser.add_argument('--port',type=int,default=9900)
     parser.add_argument('--key-file',type=Path,required=True)
+    parser.add_argument('--quiet',action='store_true',help='Disable per-session terminal trace (use for timing experiments)')
     args=parser.parse_args();key=args.key_file.read_text().strip()
-    server=SchedulerServer(args.host,args.port,key)
+    server=SchedulerServer(args.host,args.port,key,trace=None if args.quiet else ConsoleTrace())
     print(f'UDP scheduler ready: {server.address[0]}:{server.address[1]}',flush=True)
+    if not args.quiet:
+        print('Waiting for a gateway. R1/R2/R3 are robot labels. RECEIVE = robot state; MODEL = predicted utility; '
+              'SEND = selected update; ACK = delivery confirmation; RESULT = scheduling summary. '
+              'FIFO does not call the model. RTT includes gateway processing and any emulation.',flush=True)
     try:server.serve()
     except KeyboardInterrupt:pass
     finally:server.close()

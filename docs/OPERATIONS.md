@@ -322,3 +322,45 @@ their AI-generated status explicitly. The formatting utility is
 `scripts/build_ieee_review.py`; its default manuscript is a local review-draft file rather
 than a committed student report. It uses recorded measurements without claiming that
 physical two-computer validation has taken place.
+
+## 17. Understanding the scheduler terminal
+
+Start the model computer with the usual command:
+
+```sh
+python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key
+```
+
+The terminal now traces each session in English. Each line includes a local clock
+ time, a short session ID, and an event label. Robot labels R1/R2/R3 correspond to
+internal robot IDs 0/1/2. No shared key or raw authenticated frame is printed.
+
+| Event | Meaning |
+| --- | --- |
+| CONNECT | Gateway IP/port, method, seed, budget, and emulation setting |
+| RECEIVE | Each robot's position, goal, known-map size, route length, and newly reported cells |
+| MODEL | Loaded model metadata at connection; during inference, candidate count and predicted utility range |
+| SEND | Selected recipient, cell coordinates, priority score, and remaining communication budget |
+| ACK | Message IDs confirmed by the gateway and measured DATA/ACK round-trip time |
+| RESULT | Queue size, eligible updates, packets sent, budget left, and decision time for this tick |
+| REPLAY | A duplicate RPC reused its cached response without repeating the decision |
+| CLOSE | Session's final tick, DATA packet count, and scheduler metrics |
+| ERROR / REJECT | Invalid operation or rejected incoming frame, including authentication failures |
+
+Predicted utility is estimated task gain, not a probability. The priority score
+also accounts for delivery feedback and packet cost; it differs from raw utility.
+FIFO bypasses inference. SEND means the scheduler emitted a DATA datagram, while
+ACK is the later confirmation. An unmatched ACK has no current send timestamp.
+RTT includes application processing and any configured emulation; it is not pure
+radio latency. A queued update can wait for a retry timer, positive utility, or
+sufficient budget. Pending counts exclude acknowledged and expired updates.
+
+For performance measurements, disable the detailed trace to avoid terminal I/O
+influencing timing:
+
+```sh
+python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key --quiet
+```
+
+The initial readiness message remains visible in quiet mode. This change only
+adds observation; it does not change the wire protocol or scheduling policy.

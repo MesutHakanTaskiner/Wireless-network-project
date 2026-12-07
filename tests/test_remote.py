@@ -83,6 +83,28 @@ class RemoteIntegrationTests(unittest.TestCase):
         self.assertGreater(sim.net.counts['data_packets'],0)
         self.assertEqual(len(sim.decisions),12)
         self.assertIn('remote',sim.snapshot())
+
+    def test_trace_explains_inputs_model_outputs_and_delivery(self):
+        events=[]
+        self.server.trace=lambda session,event,detail:events.append((session,event,detail))
+        sim=self.sim(method='puzzlelink',layout='maze',impairments=False)
+        for _ in range(12):sim.step()
+        kinds={event for _,event,_ in events}
+        self.assertTrue({'CONNECT','MODEL','RECEIVE','SEND','ACK','RESULT'}<=kinds)
+        self.assertTrue(any('predicted task gain' in detail for _,_,detail in events))
+        self.assertTrue(any('cells=' in detail and 'priority score=' in detail
+                            for _,event,detail in events if event=='SEND'))
+        self.assertTrue(any('position=' in detail and 'fresh cells=' in detail
+                            for _,event,detail in events if event=='RECEIVE'))
+        self.assertFalse(any(KEY in detail for _,_,detail in events))
+
+    def test_fifo_trace_does_not_claim_model_inference(self):
+        events=[]
+        self.server.trace=lambda session,event,detail:events.append((event,detail))
+        sim=self.sim(method='fifo',impairments=False)
+        for _ in range(4):sim.step()
+        self.assertFalse(any('predicted task gain' in detail for _,detail in events))
+        self.assertTrue(any(event=='RESULT' and 'method=fifo' in detail for event,detail in events))
         self.assertNotIn(KEY,json.dumps(sim.snapshot()))
     def test_rpc_retry_never_reexecutes_decision(self):
         sim=self.sim(method='fifo',impairments=False)
