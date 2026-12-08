@@ -2,7 +2,7 @@
    This translates text and accessibility attributes only, never HTML or data values. */
 'use strict';
 const languagePairs = [
-['PuzzleLink ana sayfa','PuzzleLink home'],['Proje raporu ↗','Project report ↗'],['GÜZ 2026','FALL 2026'],
+['PuzzleLink ana sayfa','PuzzleLink home'],['GÜZ 2026','FALL 2026'],
 ['KABLOSUZ İLETİŞİM / GÖREV ODAKLI PLANLAMA','WIRELESS COMMUNICATION / TASK-AWARE SCHEDULING'],
 ['Her mesajın bir görevi var.','Send the information that helps the task.'],
 ['Üç otonom ajan. Sınırlı bağlantı. Birlikte daha iyi kararlar.','Three robots share obstacle information under a limited communication budget.'],
