@@ -74,7 +74,7 @@ class Simulation:
         self.metrics = {'retransmissions':0,'useful_deliveries':0,'unique_deliveries':0,
                         'timely_deliveries':0,'duplicates':0,'pair_actions':0,'expired':0,
                         'budget_spent':0,'deferred':0,'useful_timely_updates':0}
-        self.last_action = 'Hazır'
+        self.last_action = 'Ready'
         self._report()
         self._receive()
 
@@ -259,7 +259,7 @@ class Simulation:
         start = time.perf_counter()
         eligible = self.eligible()
         if not eligible:
-            self.last_action = 'Bekle · uygun mesaj yok'
+            self.last_action = 'Waiting for an eligible update'
             self.decisions.append((time.perf_counter()-start)*1000)
             return
         candidates = [(m,) for m in eligible]
@@ -324,11 +324,12 @@ class Simulation:
             if len(items)==2:
                 self.metrics['pair_actions'] += 1
             sent += 1
-            self.last_action = f'R{rid+1} · {"çift" if len(items)==2 else "tek"} mesaj · skor {score:.4f}'
+            update_type = 'paired' if len(items) == 2 else 'single'
+            self.last_action = f'R{rid+1} · {update_type} update · score {score:.4f}'
             self.packet_event('send' if delivered else 'loss', packet, score)
         if not sent:
             self.metrics['deferred'] += 1
-            self.last_action = 'Ertele · fayda veya bütçe yetersiz'
+            self.last_action = 'Deferred · low utility or insufficient budget'
         self.decisions.append((time.perf_counter()-start)*1000)
 
     def step(self):

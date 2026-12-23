@@ -6,7 +6,7 @@ reviewed as extracted text and rendered pages. The requested initial scope was a
 single-computer application with a usable interface showing the agents. A separate remote
 controller mode was subsequently added.
 
-Course instructor: Prof. Dr. Hasari Çelebi. The original PDFs are not committed to the
+Course instructor: Prof. Dr. Hasari Celebi. The original PDFs are not committed to the
 source-only repository.
 
 ## Mandatory course requirements
@@ -37,7 +37,7 @@ source-only repository.
 | ID | Requirement | Implementation status |
 | --- | --- | --- |
 | P01 | PuzzleLink-R: Task-Aware Message Scheduling and Retransmission for Wireless Robot Agents | Project identity used in the code and dashboard |
-| P02 | Team: Mesut Hakan Taşkıner (254201001059), Sertuğ Kumru (254201001048), Seda Nur Kılıç (254201001066) | Team information retained from the proposal and included in the locally generated report |
+| P02 | Team: Mesut Hakan Taskiner (254201001059), Sertug Kumru (254201001048), Seda Nur Kilic (254201001066) | Team information retained from the proposal and included in the locally generated report |
 | P03 | Cooperative robots communicating over capacity-limited, unreliable links | Three robots, controlled loss/delay, and a token budget |
 | P04 | Select single or paired observations according to the recipient's task | The model scores packets containing one or at most two observations |
 | P05 | Choose between new transmission, retrying an unacknowledged message, and deferral | Shared candidate selection, new/retry accounting, and utility-based deferral |

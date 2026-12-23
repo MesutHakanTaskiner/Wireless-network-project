@@ -366,12 +366,11 @@ python -m puzzlelink.remote --host 0.0.0.0 --port 9900 --key-file session.key --
 The initial readiness message remains visible in quiet mode. This change only
 adds observation; it does not change the wire protocol or scheduling policy.
 
-## 18. Dashboard language and channel controls
+## 18. Dashboard and channel controls
 
-The header language selector switches between Turkish and English and remembers the
-choice in browser local storage. It changes labels, options, telemetry, queue status,
-events, guide text, experiment interpretation and accessibility labels. It does not
-reset the simulation or apply unsaved settings. Exported JSON keeps stable field names.
+The dashboard uses English labels, telemetry and event descriptions. In Communication
+events, expand a loss to inspect the obstacle cell, the sender and recipient, the
+attempt history and the scheduler's latest decision.
 
 The collapsed quick guide explains the model, UDP flow, loss generation and units.
 The channel banner reports the applied emulation setting and cumulative emulated DATA

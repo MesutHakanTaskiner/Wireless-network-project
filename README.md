@@ -37,7 +37,7 @@ All experiments can run locally on a CPU.
 - Displays robot positions, routes, individual knowledge, message queues, ACKs, and metrics.
 - Runs locally or with the robot gateway and scheduler on separate computers.
 
-Use the language selector for English or Turkish. In **Communication events**, open a
+In **Communication events**, open a
 loss to inspect the discoverer, recipient, obstacle coordinates, attempts, and latest
 decision. A DATA drop prevents delivery on that attempt. An ACK drop leaves the robot
 with the update while the controller waits for confirmation.

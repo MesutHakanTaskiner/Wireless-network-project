@@ -166,7 +166,7 @@ class RemoteController(Simulation):
         self.config=config;self.model=model;self.net=wire;self.tick=0
         self.robots=[SimpleNamespace(id=i) for i in range(3)]
         self.messages={};self.reports={};self.next_id=0;self.tokens=float(config.budget)
-        self.log=[];self.decisions=[];self.last_action='Hazır'
+        self.log=[];self.decisions=[];self.last_action='Ready'
         self.ack_history={i:[] for i in range(3)};self.ack_pending={};self.last_ack={i:0 for i in range(3)}
         self.metrics={name:0 for name in ('retransmissions','pair_actions','expired','budget_spent','deferred')}
 

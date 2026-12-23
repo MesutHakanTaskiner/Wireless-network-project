@@ -123,7 +123,7 @@ class SerializationAndExperimentTests(unittest.TestCase):
         summary=aggregate(rows)
         self.assertEqual(summary['puzzlelink']['penalized_completion_time_delta_fifo'],3)
     def test_utf8_wire_size_and_canonical_order(self):
-        p={'type':'state','label':'Türkçe'}
+        p={'type':'state','label':'R1 → R2'}
         self.assertEqual(wire_size(p),len(encode(p))+28)
         self.assertEqual(encode({'a':1,'b':2}),encode({'b':2,'a':1}))
     def test_nonfinite_json_is_rejected(self):

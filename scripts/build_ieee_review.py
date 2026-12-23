@@ -165,7 +165,7 @@ def build(manuscript):
 
     header=[
         (Paragraph(plain(TITLE),ParagraphStyle('title',fontName='Paper',fontSize=24,leading=27,alignment=TA_CENTER)),8),
-        (Paragraph('Project team listed in the supplied proposal:<br/>Mesut Hakan Taşkıner, Sertuğ Kumru, Seda Nur Kılıç<br/>Gebze Technical University, CSE 476/575, Fall 2026',
+        (Paragraph('Project team listed in the supplied proposal:<br/>Mesut Hakan Taskiner, Sertug Kumru, Seda Nur Kilic<br/>Gebze Technical University, CSE 476/575, Fall 2026',
             ParagraphStyle('authors',fontName='Paper',fontSize=10,leading=12,alignment=TA_CENTER)),8),
         (Paragraph(plain(NOTICE),ParagraphStyle('notice',fontName='Paper-Bold',fontSize=8,leading=9.5,alignment=TA_CENTER)),10)]
     header_h=sum(item.wrap(TEXT_W,200)[1]+gap for item,gap in header)
