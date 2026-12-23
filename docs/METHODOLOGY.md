@@ -2,6 +2,9 @@
 
 ## Experiment environment
 
+The scheduler sweep below uses A*. The [navigation and Sionna experiments](DRL_NAVIGATION.md)
+use separate held-out maps, movement policies and channel settings.
+
 The Python grid world contains 23 × 23 cells, four-directional A* navigation, noiseless
 Manhattan-radius-2 sensing, and three independent local maps. Layout families are warehouse,
 maze, and scattered obstacles. Tasks include fixed corner goals and seeded, reachable random

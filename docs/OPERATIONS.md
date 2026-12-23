@@ -9,8 +9,9 @@ which observations will benefit each recipient's navigation task. A single updat
 two-update packet, and a retry of an unacknowledged observation compete for one budget.
 Transmission can be deferred when estimated utility is insufficient.
 
-The agents are simulated robots using A* navigation. The learned model estimates message
-utility. The system does not call an LLM service or require Internet access or an API key.
+The robots use A* by default. The optional [PPO policy](DRL_NAVIGATION.md) selects
+movement actions using a local map window. The scheduler estimates message utility
+with a separate supervised model. Once installed, the simulator runs offline.
 Physical robot hardware, ROS, moving obstacles, and inter-robot collision avoidance are
 outside the current implementation.
 

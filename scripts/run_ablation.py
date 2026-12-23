@@ -20,6 +20,7 @@ class ControlModel:
 
 
 def main():
+    (ROOT / 'results').mkdir(exist_ok=True)
     learned=UtilityModel();rows=[]
     policies={'learned':learned,'heuristic':ControlModel('heuristic',learned.metadata),'zero':ControlModel('zero',learned.metadata)}
     for seed in range(1000,1010):

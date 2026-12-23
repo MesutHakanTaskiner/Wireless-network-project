@@ -84,6 +84,31 @@ class RemoteIntegrationTests(unittest.TestCase):
         self.assertEqual(len(sim.decisions),12)
         self.assertIn('remote',sim.snapshot())
 
+    def test_remote_with_ppo_navigation(self):
+        from pathlib import Path
+        if not Path('models/navigation_ppo.zip').exists():
+            self.skipTest('Optional PPO model is not installed')
+        sim=self.sim(method='puzzlelink', navigation='ppo', impairments=False)
+        for _ in range(4):
+            sim.step()
+        self.assertEqual(sim.tick,4)
+        self.assertEqual(sim.snapshot()['config']['navigation'],'ppo')
+        self.assertGreater(sim.net.counts['data_packets'],0)
+
+    def test_remote_loss_history_survives_controller_updates(self):
+        sim = self.sim(method='fifo', loss=.65, budget=1000)
+        for _ in range(16):
+            sim.step()
+        snapshot = sim.snapshot()
+        self.assertTrue(snapshot['loss_updates'])
+        self.assertTrue(any(event['kind'] == 'send' and event['updates']
+                            for event in snapshot['events']))
+        for message in snapshot['loss_updates']:
+            history = message['history']
+            self.assertTrue(any(event['kind'] == 'loss' for event in history))
+            attempts = [event['attempt'] for event in history if event['kind'] == 'send']
+            self.assertEqual(attempts, list(range(1, message['attempts'] + 1)))
+
     def test_trace_explains_inputs_model_outputs_and_delivery(self):
         events=[]
         self.server.trace=lambda session,event,detail:events.append((session,event,detail))

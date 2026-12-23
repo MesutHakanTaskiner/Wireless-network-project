@@ -213,7 +213,14 @@ class RemoteController(Simulation):
         return self.status()
 
     def status(self):
-        return {'messages':list(self.messages.values()),'metrics':self.metrics,'tokens':self.tokens,
+        # The gateway keeps the history. Send only new events with each reply.
+        # The server caches the complete reply for RPC retries.
+        messages = []
+        for message in self.messages.values():
+            messages.append(message.copy())
+            message.pop('history', None)
+        events = [event for event in self.log if event['tick'] == self.tick]
+        return {'messages':messages,'events':events,'metrics':self.metrics,'tokens':self.tokens,
                 'action':self.last_action,'decision_ms':self.decisions[-1] if self.decisions else None,
                 'ack_history':self.ack_history,'last_ack':self.last_ack,'model':self.model.metadata,
                 'measured_data_ack_rtt_ms':self.net.rtt_ms[-128:],
@@ -277,7 +284,7 @@ class SchedulerServer:
                         self.trace(session,'MODEL',f'Loaded {metadata.get("model_kind","utility")} model '
                                    f'(scikit-learn {metadata.get("sklearn","unknown")}). '
                                    'Predicts navigation steps saved by sending obstacle information. '
-                                   'The scheduler chooses updates; A* plans robot movement.')
+                            f'The scheduler chooses updates. Robot navigation: {config.navigation}.')
                     reply=core.status()
                 elif payload.get('op')=='step' and item:
                     reply=item['controller'].advance(payload['tick'],payload['states'])
@@ -423,7 +430,7 @@ class RemoteSimulation(Simulation):
         try:
             super().__init__(config,model,wire)
             wire.channel=self.channel
-            wire.on_loss=lambda packet:self.event('loss',f'R{packet["robot"]+1}: benzetilen DATA kaybı')
+            wire.on_loss=lambda packet:self.packet_event('loss', packet)
             self.remote_info={'host':host,'port':port}
             reply=wire.rpc({'op':'init','config':asdict(config),'states':wire.states})
             wire.states=[];self.sync(reply)
@@ -431,7 +438,15 @@ class RemoteSimulation(Simulation):
             wire.close();raise
 
     def sync(self,reply):
+        previous = self.messages
         self.messages={(m['recipient'],tuple(m['cell'])):m for m in reply['messages']}
+        for key, message in self.messages.items():
+            history = message.get('history', []) + previous.get(key, {}).get('history', [])
+            unique = {(event['tick'], event['kind'], event['packet_kind'], event['key']): event for event in history}
+            message['history'] = sorted(unique.values(), key=lambda event: event['tick'])
+            for field in ('last_loss_tick', 'last_loss_kind'):
+                if field in previous.get(key, {}):
+                    message[field] = previous[key][field]
         self.next_id=max((m['id'] for m in self.messages.values()),default=0)
         self.metrics.update(reply['metrics']);self.tokens=reply['tokens'];self.last_action=reply['action']
         self.ack_history={int(k):v for k,v in reply['ack_history'].items()}
@@ -449,7 +464,8 @@ class RemoteSimulation(Simulation):
             self.remote_desynced=True
             raise RuntimeError('Remote decision outcome is unknown. Check the connection, then reset the simulation.') from exc
         self.net.states=[];self.sync(reply)
-        self.event('send',self.last_action)
+        self.log.extend(reply['events'])
+        self.log = self.log[-160:]
 
     def step(self):
         if getattr(self,'remote_desynced',False):

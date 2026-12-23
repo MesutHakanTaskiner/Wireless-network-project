@@ -15,7 +15,7 @@ def main():
         key=Path(temporary)/'local-test.key';key.write_text(secrets.token_hex(32),encoding='ascii')
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
             sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-        server=subprocess.Popen([sys.executable,'-m','puzzlelink.remote','--port',str(port),'--key-file',str(key)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        server=subprocess.Popen([sys.executable,'-m','puzzlelink.remote','--quiet','--port',str(port),'--key-file',str(key)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
             ready=server.stdout.readline()
             if 'ready' not in ready:raise RuntimeError(server.stderr.read())

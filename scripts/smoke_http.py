@@ -25,7 +25,7 @@ def main():
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
             sock.bind(('127.0.0.1',0));remote_port=sock.getsockname()[1]
         keyfile=Path(temp.name)/'test.key';keyfile.write_text(secrets.token_hex(32),encoding='ascii')
-        scheduler=subprocess.Popen([sys.executable,'-m','puzzlelink.remote','--port',str(remote_port),'--key-file',str(keyfile)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        scheduler=subprocess.Popen([sys.executable,'-m','puzzlelink.remote','--quiet','--port',str(remote_port),'--key-file',str(keyfile)],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         # Both processes import the model. A brief readiness probe is done by the gateway RPC retries.
         time.sleep(.5)
         command+=['--remote-host','127.0.0.1','--remote-port',str(remote_port),'--key-file',str(keyfile)]
@@ -88,9 +88,10 @@ def main():
         assert reset['tick']==0 and reset['config']['method']=='fifo'
         assert reset['udp_ports']!=initial['udp_ports']
         checks.append('configuration reset and socket replacement')
-        result={'status':'passed','checks':checks,'browser_visual_qa':'blocked: Windows browser URL could not be determined reliably'}
+        result={'status':'passed','checks':checks,'browser_visual_qa':'HTTP checks only'}
         result['mode']='two independent local processes' if args.remote else 'local'
         name='remote_http_verification.json' if args.remote else 'http_verification.json'
+        (ROOT/'results').mkdir(exist_ok=True)
         (ROOT/'results'/name).write_text(json.dumps(result,indent=2),encoding='utf-8')
         print(json.dumps(result,indent=2))
     finally:

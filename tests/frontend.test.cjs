@@ -117,3 +117,54 @@ test('language switches restore original text and accessibility attributes',()=>
   assert.equal(text.nodeValue,'Başlat');assert.equal(attributes['aria-label'],'Oynatma hızı');
   text.nodeValue='Duraklat';vm.runInContext('chooseLanguage("en")',context);assert.equal(text.nodeValue,'Pause');
 });
+test('loss details identify discoverer recipient cell and DATA versus ACK',async()=>{
+  const app=await setup();
+  app.context.lossEvent={kind:'loss',packet_kind:'data',robot:2,updates:[{id:17,source:0,cell:[4,7]}]};
+  vm.runInContext('uiLanguage="en"',app.context);
+  const data=vm.runInContext('eventDescription(lossEvent)',app.context);
+  assert.match(data,/R1.*R3/);assert.match(data,/obstacle \(4, 7\)/);
+  assert.match(data,/#17/);assert.match(data,/DATA lost/);assert.match(data,/did not receive/);
+  app.context.lossEvent.packet_kind='ack';
+  const ack=vm.runInContext('eventDescription(lossEvent)',app.context);
+  assert.match(ack,/ACK lost/);assert.match(ack,/R3 received the update/);
+  vm.runInContext('uiLanguage="tr"',app.context);
+  assert.match(vm.runInContext('eventDescription(lossEvent)',app.context),/ACK/);
+});
+test('lost updates retain model output and a reason after removal from queue',async()=>{
+  const app=await setup();
+  app.context.stateWithLoss=structuredClone(fixture);
+  app.context.stateWithLoss.loss_updates=[{id:23,source:0,recipient:2,cell:[4,7],last_loss_kind:'data',last_loss_tick:3,single_utility:0,single_score:0,evaluated_tick:8,decision_reason:'low_utility',expired:false,acked:false}];
+  app.context.stateWithLoss.events=[{tick:3,kind:'loss',packet_kind:'data',robot:2,updates:[{id:23,source:0,cell:[4,7]}]}];
+  vm.runInContext('uiLanguage="en";update(stateWithLoss)',app.context);
+  assert.match(app.element('events').innerHTML,/0\.00000000/);
+  assert.match(app.element('events').innerHTML,/Priority below/);
+  assert.match(app.element('events').innerHTML,/#23/);
+  assert.match(app.element('events').innerHTML,/DATA lost/);
+  app.context.stateWithLoss.loss_updates[0].decision_reason='known';
+  app.context.stateWithLoss.loss_updates[0].expired=true;
+  vm.runInContext('update(stateWithLoss)',app.context);
+  assert.match(app.element('events').innerHTML,/already knows/);
+  vm.runInContext('uiLanguage="tr";update(stateWithLoss)',app.context);
+  assert.match(app.element('events').innerHTML,/Güncel karar/);
+});
+test('clicking a loss opens its retry history and preserves it during live updates',async()=>{
+  const app=await setup();
+  const lost=structuredClone(fixture);
+  lost.tick=8;
+  lost.events=[{tick:3,kind:'loss',packet_kind:'data',robot:2,updates:[{id:23,source:0,cell:[4,7]}]}];
+  lost.loss_updates=[{id:23,source:0,recipient:2,cell:[4,7],acked:true,single_utility:2,single_score:.001,evaluated_tick:7,
+    history:[{tick:3,kind:'loss',packet_kind:'data',attempt:1},{tick:7,kind:'send',packet_kind:'data',attempt:2},{tick:8,kind:'delivery',packet_kind:'data',attempt:2}]}];
+  app.context.lost=lost;
+  vm.runInContext('uiLanguage="en";update(lost)',app.context);
+  assert.match(app.element('events').innerHTML,/details class="loss-event"/);
+  assert.match(app.element('events').innerHTML,/attempt 2: DATA sent/);
+  assert.match(app.element('events').innerHTML,/DATA delivered to robot/);
+  app.element('events').ontoggle({target:{dataset:{lossKey:'3-data-23'},open:true}});
+  lost.tick=9;lost.events=[];
+  vm.runInContext('update(lost)',app.context);
+  assert.match(app.element('events').innerHTML,/open>/);
+  assert.match(app.element('events').innerHTML,/ACK received/);
+  lost.tick=0;
+  vm.runInContext('update(lost)',app.context);
+  assert.doesNotMatch(app.element('events').innerHTML,/loss-event/);
+});

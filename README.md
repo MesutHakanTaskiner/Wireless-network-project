@@ -14,21 +14,33 @@ retry, and when to wait**. A supervised model estimates the navigation benefit o
 observation or a pair of observations. The scheduler combines this estimate with link feedback
 and a shared communication budget.
 
-The networking contribution is at the **application layer over UDP**. IP routing, Wi-Fi MAC,
-and physical-layer protocols remain unchanged. The agents are simulated robots using A*;
-the project does not require an LLM, cloud service, API key, or physical robot.
+The networking contribution is at the **application layer over UDP**. A* is the default
+motion planner. An optional shared PPO policy lets the robots choose their own moves.
+The report compares these policies at two loss rates measured with NVIDIA Sionna PHY.
+All experiments can run locally on a CPU.
+
+| Research question | Experiment | Recorded result |
+| --- | --- | --- |
+| Which updates should the controller send? | 1,920 matched scheduler runs | PuzzleLink-R used 13.08% fewer logical bytes than FIFO. Single utility used the fewest bytes. |
+| Which policy reaches more goals? | 120 unseen single-robot tasks | A* reached 120 goals. DQN reached 60–69 and PPO reached 35–42 across three training seeds. |
+| Does the result hold with communication? | 24 three-robot episodes using Sionna-derived loss | At each level A* reached 18 of 18 goals and the shared PPO policy reached 8. |
+
+[Quick start](#quick-start) · [Reproduce the report](#reproduce-experiments) · [Two-computer setup](#two-computer-setup)
 
 ## What the application does
 
 - Simulates three agents with independent maps and local obstacle sensing.
-- Plans routes using A* on a 23 × 23 grid.
+- Plans routes using A* on a 23 × 23 grid, with optional PPO movement.
 - Supports warehouse, maze, and scattered-obstacle maps with fixed or randomized tasks.
 - Exchanges real UDP DATA and ACK packets, with optional reproducible software loss and delay.
 - Compares four schedulers under matched map, task, and channel conditions.
 - Displays robot positions, routes, individual knowledge, message queues, ACKs, and metrics.
 - Runs locally or with the robot gateway and scheduler on separate computers.
 
-The dashboard currently uses Turkish labels. Source code and this README use English.
+Use the language selector for English or Turkish. In **Communication events**, open a
+loss to inspect the discoverer, recipient, obstacle coordinates, attempts, and latest
+decision. A DATA drop prevents delivery on that attempt. An ACK drop leaves the robot
+with the update while the controller waits for confirmation.
 
 ## How it works
 
@@ -42,7 +54,7 @@ scheduling decisions, DATA/ACK handling, two-computer architecture, and training
 5. **Schedule:** the controller selects new transmissions or retries within the DATA/ACK budget.
 6. **Deliver:** the recipient applies an observation once and acknowledges duplicate deliveries too.
 7. **Adapt:** recent ACK outcomes and round-trip times influence future retry decisions.
-8. **Move:** robots replan and advance toward their goals using their updated knowledge.
+8. **Move:** A* replans on each robot's known map, or PPO selects a direction from a local observation.
 
 An episode ends when all robots finish or the configured step limit is reached. A simulation
 step is a movement opportunity, not a fixed number of real-world seconds. Dashboard playback
@@ -117,11 +129,13 @@ generated. To use another port:
 python -m puzzlelink.server --port 8766 --open
 ```
 
-Select a scheduler, map, seed, task type, loss, delay, and budget. Apply the configuration
+Select a scheduler, navigation policy, map, seed, task type, loss, delay, and budget. Apply the configuration
 before starting a new episode. Select a robot card to inspect that robot's knowledge.
 
-The report and CSV download endpoints serve generated files when available. The comparison
-screen remains empty until experiments have been run. Neither is required for live simulation.
+For **PPO navigation (experimental)**, install the optional packages and train the movement
+policy before selecting it. The [navigation guide](docs/DRL_NAVIGATION.md) explains how
+to read the route overlay and reproduce the experiments. The dashboard comparison runs
+the four schedulers with A* regardless of the live movement selection.
 
 ## Tests
 
@@ -151,6 +165,11 @@ they do not replace a visual browser inspection.
 
 ## Reproduce experiments
 
+Run the commands from the repository root after the quick-start installation and
+`python -m puzzlelink.train`. Each experiment writes generated files to `results/`.
+
+### 1. Scheduling and retransmission
+
 ```bash
 python -m puzzlelink.experiments --repeats 10
 python scripts/run_ablation.py
@@ -169,10 +188,57 @@ Measured metrics include task completion, completion time, useful/timely updates
 bytes, retransmission counts, and mean/p95 decision latency. Software impairment and physical
 network measurements must be reported separately.
 
+| Method | Mean ticks per task | Logical KiB per run | Retried observations per run |
+| --- | ---: | ---: | ---: |
+| FIFO | 36.96 | 193.03 | 67.65 |
+| Single utility | 36.49 | 157.23 | 1.61 |
+| Pair + fixed | 36.47 | 192.03 | 72.17 |
+| PuzzleLink-R | 36.39 | 167.78 | 4.49 |
+
+### 2. Navigation and memory
+
+```bash
+python -m pip install -r requirements-rl.txt
+python scripts/navigation_experiment.py
+```
+
+The full run trains tabular Q-learning, PPO, and DQN with seeds 11, 29, and 42
+and a target of 150,000 steps per training run. It tests each policy on maps
+16000–16119 and repeats A* with full and restricted map memory. See
+`results/navigation_results.json` for per-task outcomes and summaries.
+Use `python scripts/navigation_experiment.py --smoke` for a short check that writes
+`results/navigation_smoke.json` separately.
+
+### 3. Three robots with Sionna-derived loss
+
+```bash
+python -m pip install -r requirements-sionna.txt
+python scripts/train_navigation.py --steps 300000 --seed 42
+python scripts/sionna_experiment.py
+```
+
+The training command produces the dashboard checkpoint `models/navigation_ppo.zip`.
+The Sionna requirements include the RL packages. The experiment sends 20,000 uncoded
+256-bit BPSK blocks at each noise level through Sionna's AWGN channel. It applies the
+measured block error probability separately to DATA and ACK attempts in the local UDP
+emulator. Normal dashboard sessions use the map-based emulator. The output file
+`results/sionna_navigation.json` contains bit and block counts plus all 24 runs.
+
+| Eb/N0 | Failed blocks | A* goals | PPO goals | A* mean ticks | PPO mean ticks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 6 dB | 9,211 / 20,000 | 18/18 | 8/18 | 21.50 | 94.78 |
+| 8 dB | 987 / 20,000 | 18/18 | 8/18 | 21.06 | 94.78 |
+
+Both levels use the same six maps with three robots per map. Incomplete tasks count
+as 150 ticks. The block-to-packet mapping is a simulation assumption. These results
+describe a small paired experiment with a scheduler trained on A* trajectories.
+
 ## Two-computer setup
 
 Both computers need the same source revision, dependencies, and generated model. Connect them
 to the same trusted LAN or hotspot that allows communication between clients.
+For live PPO movement, only the dashboard computer needs the additional RL dependencies
+and `models/navigation_ppo.zip`. Both computers use the same utility model.
 
 - **Laptop 1:** robot simulation, gateway, and dashboard.
 - **Laptop 2:** independent model and UDP scheduling process.
@@ -240,6 +306,8 @@ scripts/                Training, evaluation, validation, and report-generation 
 docs/                   Course requirements, operating notes, and workflow diagrams
 requirements.txt        Supported dependency ranges
 requirements-lock.txt   Reference environment versions
+requirements-rl.txt     Optional PPO, DQN and navigation experiment dependencies
+requirements-sionna.txt Optional Sionna PHY experiment including the RL dependencies
 run.py                  Local application launcher
 Start.cmd               Windows launcher with virtual-environment detection
 ```
@@ -247,9 +315,5 @@ Start.cmd               Windows launcher with virtual-environment detection
 Generated directories: `models/`, `results/`, `output/`, and `tmp/`. Keep these local or
 distribute selected artifacts separately rather than committing them to the source repository.
 
-## Course report requirements
-
-The later course instruction requires IEEE format, at least three pages, and no maximum
-page count. It permits AI for grammar assistance but prohibits AI-generated report content.
-An AI-generated review draft therefore does not satisfy the submission's authorship rule.
-The submitted report must contain the students' own writing and interpretation of the work.
+For experiment design and limitations, see the [methodology](docs/METHODOLOGY.md)
+and [navigation and channel experiments](docs/DRL_NAVIGATION.md).

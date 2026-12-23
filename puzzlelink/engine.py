@@ -22,6 +22,7 @@ class Config:
     max_ticks: int = 150
     tasks: str = 'corners'
     impairments: bool = True
+    navigation: str = 'astar'
 
     @classmethod
     def parse(cls, data):
@@ -35,6 +36,8 @@ class Config:
             raise ValueError('Invalid method or layout')
         if c.tasks not in ('corners','random') or type(c.impairments) is not bool:
             raise ValueError('Invalid task mode or impairment flag')
+        if c.navigation not in ('astar', 'ppo'):
+            raise ValueError('Invalid navigation method')
         for name,lo,hi in [('seed',0,1000000),('delay',0,12),('budget',200,10000),('max_ticks',40,1000)]:
             v = getattr(c,name)
             if type(v) is not int or not lo<=v<=hi:
@@ -50,6 +53,10 @@ class Simulation:
         self.model = model or UtilityModel()
         self.walls,tasks = make_world(self.config.seed,self.config.layout,self.config.tasks)
         self.robots = [Robot(i,s,g,trail=[s]) for i,(s,g) in enumerate(tasks)]
+        self.navigation_policy = None
+        if self.config.navigation == 'ppo':
+            from .navigation_rl import NavigationPolicy
+            self.navigation_policy = NavigationPolicy()
         self.net = net or LocalUDP(self.config.seed)
         self.tick = 0
         self.done = False
@@ -77,6 +84,24 @@ class Simulation:
     def event(self, kind, text, **extra):
         self.log.append({'tick':self.tick,'kind':kind,'text':text,**extra})
         self.log = self.log[-160:]
+
+    def packet_event(self, kind, packet, score=0):
+        ids = [item['id'] for item in packet['items']] if packet['type'] == 'data' else packet['ids']
+        updates = []
+        for index, mid in enumerate(ids):
+            message = self.by_id(mid)
+            if message:
+                message.setdefault('history', []).append({
+                    'tick': self.tick, 'kind': kind, 'packet_kind': packet['type'],
+                    'key': packet['key'], 'attempt': int(packet['key'].split('|')[index].split(':')[1]),
+                })
+                if kind == 'loss':
+                    message['last_loss_tick'] = self.tick
+                    message['last_loss_kind'] = packet['type']
+                updates.append({'id': mid, 'source': message['source'], 'cell': message['cell']})
+        self.event(kind, f'{packet["type"].upper()} R{packet["robot"]+1}',
+                   robot=packet['robot'], packet_kind=packet['type'], updates=updates,
+                   cells=[update['cell'] for update in updates], score=round(score,6))
 
     def _report(self):
         for r in self.robots:
@@ -167,8 +192,10 @@ class Simulation:
                             self.metrics['useful_timely_updates'] += sum(p in old_path for p in new_cells)
                     ack = self.ack_packet(packet)
                     loss,delay = self.channel(r.id)
-                    self.net.send(ack,self.tick,delay,loss,key=packet['key'],direction='up')
-                    self.event('delivery',f'R{r.id+1}: {len(packet["items"])} güncelleme ulaştı',robot=r.id)
+                    self.packet_event('delivery', packet)
+                    ack_sent = self.net.send(ack,self.tick,delay,loss,key=packet['key'],direction='up')
+                    if not ack_sent:
+                        self.packet_event('loss', ack)
                 elif kind == 'ack':
                     pending=self.ack_pending.pop(packet['key'],None)
                     if pending is not None:
@@ -180,7 +207,7 @@ class Simulation:
                         m = self.by_id(mid)
                         if m:
                             m['acked'] = True
-                    self.event('ack',f'R{packet["robot"]+1}: ACK alındı',robot=packet['robot'])
+                    self.packet_event('ack', packet)
 
     def by_id(self, mid):
         return next((m for m in self.messages.values() if m['id']==mid),None)
@@ -205,21 +232,26 @@ class Simulation:
         for m in self.messages.values():
             if m['acked'] or m['expired']:
                 continue
+            m['decision_reason'] = 'waiting_state'
             state = self.reports.get(m['recipient'])
             if not state:
                 continue
             if state['completed'] is not None or self.tick-m['created']>45 or m['attempts']>=4:
+                m['decision_reason'] = ('completed' if state['completed'] is not None else 'expired' if self.tick-m['created']>45 else 'attempt_limit')
                 m['expired'] = True
                 self.metrics['expired'] += 1
                 continue
             # State feedback can make an unacknowledged update obsolete.
             if tuple(m['cell']) in state['known'] and self.config.method in ('single','puzzlelink'):
+                m['decision_reason'] = 'known'
                 m['expired'] = True
                 self.metrics['expired'] += 1
                 continue
             link = self.feedback(m['recipient'])
             timeout = 4 if self.config.method in ('fifo','pair_fixed') else max(4,math.ceil(link['rtt'])+3)
+            m['decision_reason'] = 'timeout'
             if m['attempts']==0 or self.tick-m['last_sent']>=timeout:
+                m['decision_reason'] = 'eligible'
                 result.append(m)
         return sorted(result,key=lambda m:(m['created'],m['id']))
 
@@ -256,6 +288,8 @@ class Simulation:
                 score = float(value)*(1-loss)*math.exp(-delay/25)/cost
                 if self.config.method=='pair_fixed' and any(m['attempts'] for m in c):
                     score = max(score,.00001)  # Fixed retries remain eligible regardless of learned gain.
+                if len(c) == 1:
+                    c[0].update(single_utility=float(value), single_score=score, evaluated_tick=self.tick)
                 ordered.append((score,c))
             ordered.sort(key=lambda v:v[0],reverse=True)
         used = set()
@@ -264,10 +298,15 @@ class Simulation:
             if any(m['id'] in used for m in items):
                 continue
             if self.config.method in ('single','puzzlelink') and score<.00001:
+                for m in items:
+                    if m['decision_reason'] == 'eligible':
+                        m['decision_reason'] = 'low_utility'
                 continue
             packet = self.packet(items)
             cost = self.packet_cost(packet)
             if cost>self.tokens:
+                for m in items:
+                    m['decision_reason'] = 'budget'
                 continue
             self.tokens -= cost  # Reserve full ACK cost even when DATA/ACK is lost.
             self.metrics['budget_spent'] += cost
@@ -280,12 +319,13 @@ class Simulation:
                     self.metrics['retransmissions'] += 1
                 m['attempts'] += 1
                 m['last_sent'] = self.tick
+                m['decision_reason'] = 'sent'
                 used.add(m['id'])
             if len(items)==2:
                 self.metrics['pair_actions'] += 1
             sent += 1
             self.last_action = f'R{rid+1} · {"çift" if len(items)==2 else "tek"} mesaj · skor {score:.4f}'
-            self.event('send' if delivered else 'loss',self.last_action,robot=rid,cells=[m['cell'] for m in items],score=round(score,6))
+            self.packet_event('send' if delivered else 'loss', packet, score)
         if not sent:
             self.metrics['deferred'] += 1
             self.last_action = 'Ertele · fayda veya bütçe yetersiz'
@@ -303,7 +343,10 @@ class Simulation:
         self.schedule()
         self._receive()
         for r in self.robots:
-            r.move(self.tick,self.walls)
+            if self.navigation_policy:
+                self.navigation_policy.move(r,self.tick,self.walls)
+            else:
+                r.move(self.tick,self.walls)
         self.done = all(r.completed is not None for r in self.robots) or self.tick>=self.config.max_ticks
         self.history.append({'tick':self.tick,'bytes':self.net.counts['bytes_total'],
                              'completed':sum(r.completed is not None for r in self.robots),
@@ -330,6 +373,7 @@ class Simulation:
                     'completed':r.completed,'replans':r.replans,'received':len(r.received),
                     'loss':round(self.channel(r.id)[0],3),'link_feedback':self.feedback(r.id)} for r in self.robots],
                 'queue':[m for m in self.messages.values() if not m['acked'] and not m['expired']][-100:],
+                'loss_updates':sorted([m for m in self.messages.values() if 'last_loss_tick' in m],key=lambda m:m['last_loss_tick']),
                 'metrics':self.summary(),'events':self.log[-40:],'history':self.history[-150:],
                 'action':self.last_action,'tokens':round(self.tokens),'udp_ports':[
                     self.net.controller.getsockname()[1],self.net.gateway.getsockname()[1]],
